@@ -14,7 +14,9 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import {
+  BATTERY_VERSION,
   DEFAULT_10_IDS,
+  LEGACY_REVISED_PROMPT_TEXT,
   QA_MAX_LEN,
   QA_MIN_LEN,
   QUESTION_BANK,
@@ -38,6 +40,7 @@ function QaWorkspaceInner() {
   const [hydrated, setHydrated] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string>("草稿自动保存于本机");
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [legacyBannerDismissed, setLegacyBannerDismissed] = useState(false);
   const draftRef = useRef<DraftState>(draft);
   draftRef.current = draft;
 
@@ -58,7 +61,22 @@ function QaWorkspaceInner() {
       if (!hasAnyAnswer) {
         next = {
           ...next,
+          batteryVersion: BATTERY_VERSION,
           order: next.qaLength === 5 ? [...QUICK_5_IDS] : [...DEFAULT_10_IDS],
+          questionTextSnapshots: {},
+        };
+      } else if ((next.batteryVersion ?? 1) < BATTERY_VERSION) {
+        // Preserve legacy v1 prompt texts for revised question IDs so old answers never pair with rewritten prompts
+        const patchedSnapshots: Record<number, string> = { ...(next.questionTextSnapshots ?? {}) };
+        for (const [idStr, legacyPrompt] of Object.entries(LEGACY_REVISED_PROMPT_TEXT)) {
+          const id = Number(idStr);
+          if ((next.answersByQuestion?.[id] ?? "").trim().length > 0 && !patchedSnapshots[id]) {
+            patchedSnapshots[id] = legacyPrompt;
+          }
+        }
+        next = {
+          ...next,
+          questionTextSnapshots: patchedSnapshots,
         };
       }
 
@@ -166,6 +184,7 @@ function QaWorkspaceInner() {
     const targetOrder = len === 5 ? [...QUICK_5_IDS] : [...DEFAULT_10_IDS];
     setDraft((prev) => ({
       ...prev,
+      batteryVersion: BATTERY_VERSION,
       qaLength: len,
       order: targetOrder,
       current: Math.min(prev.current, len - 1),
@@ -209,6 +228,10 @@ function QaWorkspaceInner() {
         ...prev.answersByQuestion,
         [currentQId]: clipped,
       },
+      questionTextSnapshots: {
+        ...(prev.questionTextSnapshots ?? {}),
+        [currentQId]: currentQuestion.text,
+      },
     }));
   };
 
@@ -223,17 +246,39 @@ function QaWorkspaceInner() {
   const handleClearAll = async () => {
     await clearDraft("qa");
     setDraft(createEmptyDraft("qa", draft.qaLength));
+    setLegacyBannerDismissed(false);
     setSavedNotice("已清空全部草稿");
   };
+
+  const handleUpgradeToBalancedBattery = async () => {
+    await clearDraft("qa");
+    const fresh = createEmptyDraft("qa", draft.qaLength);
+    setDraft(fresh);
+    setLegacyBannerDismissed(true);
+    setSavedNotice("已切换至新版四轴均衡题库");
+  };
+
+  const isLegacyDraft =
+    hydrated &&
+    ((draft.batteryVersion ?? 1) < BATTERY_VERSION ||
+      (!draft.order.some((id) => id >= 102) && answeredStats.totalChars > 0));
+  const hasRevisedPromptInLegacy =
+    isLegacyDraft &&
+    Object.keys(LEGACY_REVISED_PROMPT_TEXT).some(
+      (idStr) =>
+        draft.order.includes(Number(idStr)) &&
+        (draft.answersByQuestion[Number(idStr)] ?? "").trim().length > 0
+    );
 
   const handleSubmit = () => {
     const entries = draft.order
       .map((qId) => {
         const q = getQuestionById(qId);
         const answer = (draft.answersByQuestion[qId] ?? "").trim();
+        const snappedText = draft.questionTextSnapshots?.[qId];
         return {
           questionId: qId,
-          questionText: q?.text ?? `问题 #${qId}`,
+          questionText: snappedText || q?.text || `问题 #${qId}`,
           answer,
         };
       })
@@ -288,6 +333,39 @@ function QaWorkspaceInner() {
         </div>
       }
     >
+      {/* Legacy battery upgrade banner */}
+      {isLegacyDraft && !legacyBannerDismissed && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#0a0b0a] bg-[#f7f7f7] px-4 py-3 text-xs text-[#262626]">
+          <div className="space-y-0.5 max-w-2xl">
+            <p className="font-bold text-[#0a0b0a]">
+              检测到你本机保留的是旧版纯哲学题库草稿（建议切换新版四轴均衡题）
+            </p>
+            <p className="text-[#404040] leading-relaxed">
+              旧版题序缺少日常社交充电（I/E）与计划收束（J/P）情景题，容易让 INFJ/INTJ/INFP/INTP 在中轴处互相串型。
+              {hasRevisedPromptInLegacy
+                ? " 已自动锁定旧版修订题干，避免旧答案与新题干错配。"
+                : ""}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleUpgradeToBalancedBattery}
+              className="rounded bg-[#0a0b0a] px-3 py-1.5 font-semibold text-[#f7f7f7] hover:bg-[#262626] transition-colors cursor-pointer"
+            >
+              一键切换新版 {draft.qaLength} 题
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegacyBannerDismissed(true)}
+              className="rounded border border-[#c5c7cb] px-2.5 py-1.5 font-medium text-[#595b5e] hover:text-[#0a0b0a] transition-colors cursor-pointer"
+            >
+              继续旧草稿
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Segmented progress bar */}
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-xs text-[#595b5e] tabular-nums">
@@ -367,7 +445,7 @@ function QaWorkspaceInner() {
             className="mt-5 mb-0 text-xl font-extrabold leading-snug tracking-tight text-[#0a0b0a] sm:text-2xl"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            {currentQuestion.text}
+            {draft.questionTextSnapshots?.[currentQId] || currentQuestion.text}
           </h2>
           {currentQuestion.desc && (
             <p className="mt-2.5 mb-0 rounded border border-[#d8dadd] bg-[#f7f7f7] px-3.5 py-2.5 text-xs leading-relaxed text-[#404040]">

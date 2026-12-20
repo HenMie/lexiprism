@@ -238,6 +238,17 @@ export const QUESTION_BANK: QuestionItem[] = [
   },
 ];
 
+export const BATTERY_VERSION = 2;
+
+/**
+ * Historical prompt texts for question IDs whose wording was revised in v2.
+ * Used to detect and prevent legacy cached answers from being paired with revised prompts.
+ */
+export const LEGACY_REVISED_PROMPT_TEXT: Record<number, string> = {
+  9: "自由发挥题（旧版第 9 题）",
+  73: "请用「我们」开头，造三个句子。",
+};
+
 /**
  * Balanced 10-question battery:
  * - Categories: 自我镜映(2) · 感官叙事(2) · 关系边界(2) · 价值伦理(2) · 存在思辨(2)

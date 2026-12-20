@@ -66,10 +66,10 @@ const LEXICON_RULES: LexiconRule[] = [
     axisHint: "I/E",
     direction: "偏向 E 外倾",
     terms: [
-      "我们", "大家", "一起", "朋友", "聚会", "热闹", "交流", "分享", "互动", "现场",
-      "聊天", "人群", "团队", "合作", "沟通", "表达", "讨论", "感染", "热情", "外放",
-      "参与", "联结", "社交", "同行", "伙伴", "共同", "公开", "呼吁", "带动", "搭话",
-      "破冰", "氛围", "倾诉",
+      "大家", "一起", "约朋友", "交朋友", "找朋友聊", "聚会", "热闹", "交流", "分享", "互动",
+      "现场", "聊天", "人群", "团队", "合作", "沟通", "表达", "讨论", "感染", "热情",
+      "外放", "参与", "联结", "社交", "同行", "伙伴", "共同", "公开", "呼吁", "带动",
+      "搭话", "破冰", "氛围", "倾诉",
     ],
     enTerms: [
       "together", "everyone", "friends", "party", "social", "connect", "share", "interact",
@@ -112,11 +112,10 @@ const LEXICON_RULES: LexiconRule[] = [
     direction: "偏向 S 实感",
     terms: [
       "具体", "实际", "事实", "细节", "经验", "亲身", "现实", "生活", "日常", "步骤",
-      "操作", "实在", "稳定", "靠谱", "习惯", "记得", "曾经", "眼前", "当下", "身体",
-      "味道", "气味", "声音", "光线", "温度", "触感", "阳光", "咖啡", "雨声", "街道",
-      "吃饭", "赚钱", "工作", "家里", "手里", "直接", "实用", "证据", "案例", "昨天",
-      "每天", "小时", "分钟", "真实发生", "路线", "价格", "手感", "材质", "实物", "实操",
-      "先例", "烟火气",
+      "操作", "实在", "靠谱", "习惯", "记得", "曾经", "眼前", "当下", "味道", "气味",
+      "声音", "光线", "温度", "触感", "阳光", "咖啡", "雨声", "街道", "吃饭", "赚钱",
+      "家里", "手里", "实用", "证据", "案例", "昨天", "每天", "小时", "分钟", "真实发生",
+      "路线", "价格", "手感", "材质", "实物", "实操", "先例", "烟火气",
     ],
     enTerms: [
       "concrete", "practical", "fact", "facts", "detail", "details", "experience", "realistic",
@@ -137,11 +136,10 @@ const LEXICON_RULES: LexiconRule[] = [
     axisHint: "T/F",
     direction: "偏向 T 思考",
     terms: [
-      "因为", "所以", "因此", "前提", "条件", "因果", "推论", "逻辑", "客观上", "客观",
-      "理性", "分析", "拆解", "效率", "成本", "收益", "权衡", "机制", "制度", "规则",
-      "标准", "原则", "合理", "自洽", "矛盾", "证明", "验证", "变量", "概率", "系统",
-      "博弈", "后果", "代价", "定义", "依据", "判断", "论据", "第一性", "可行性", "复盘",
-      "指标", "数据", "逻辑边界", "权责",
+      "前提", "因果", "推论", "逻辑", "客观上", "客观", "理性", "分析", "拆解", "效率",
+      "成本", "收益", "权衡", "机制", "制度", "规则", "标准", "原则", "合理", "自洽",
+      "矛盾", "证明", "验证", "变量", "概率", "系统", "博弈", "后果", "代价", "定义",
+      "依据", "判断", "论据", "第一性", "可行性", "复盘", "指标", "数据", "逻辑边界", "权责",
     ],
     enTerms: [
       "logic", "logical", "objective", "rational", "analyze", "analyzing", "analysis",
@@ -164,7 +162,7 @@ const LEXICON_RULES: LexiconRule[] = [
       "真诚", "心疼", "在乎", "感动", "尊重", "包容", "尊严", "善意", "治愈", "珍惜",
       "幸福", "心动", "灵魂", "良心", "道德感", "同情", "宽容", "照顾", "情感", "真心",
       "热爱", "美好", "慈悲", "深爱", "相爱", "爱意", "爱情", "爱护", "体贴", "共鸣",
-      "人情味", "体面", "情谊",
+      "人情味", "体面", "情谊", "重要的人", "开心", "顾及", "善待", "体恤",
     ],
     enTerms: [
       "empathy", "compassion", "kindness", "feelings", "feeling", "emotional", "warmth",
@@ -186,15 +184,15 @@ const LEXICON_RULES: LexiconRule[] = [
     direction: "偏向 P 感知",
     terms: [
       "也许", "或许", "可能", "未必如此", "未必只有", "未必非要", "未必", "不一定",
-      "看情况", "取决于", "或者", "顺其自然", "随性", "自由", "探索", "流动", "弹性",
-      "变化", "开放", "另一面", "反过来", "尝试", "即兴", "未知", "好玩", "好奇", "旷野",
-      "打破", "松弛", "暂且", "如果说", "大概", "似乎", "某种程度上", "相对而言", "留白",
-      "灵活", "走一步看一步",
+      "看情况", "取决于", "或者", "顺其自然", "随性", "自由发挥", "自由安排", "向往自由",
+      "探索", "流动", "弹性", "变化", "开放", "另一面", "反过来", "尝试", "即兴", "未知",
+      "好玩", "好奇", "旷野", "打破", "松弛", "暂且", "如果说", "大概", "似乎",
+      "某种程度上", "相对而言", "留白", "灵活", "走一步看一步",
     ],
     enTerms: [
       "maybe", "perhaps", "might", "depends", "flexible", "spontaneous", "explore",
       "open-ended", "improvise", "curious", "adapt", "flow", "uncertain", "probably",
-      "possibly", "options", "freedom", "play it by ear",
+      "possibly", "options", "play it by ear",
     ],
   },
   {
@@ -663,10 +661,28 @@ interface ScoreOptions {
   fixedNormBase?: number;
   fixedSentenceCount?: number;
   omitStructuralDrift?: boolean;
+  /** Prompt text for Question-Echo Masking (attenuates lexicon words echoed directly from the question) */
+  questionText?: string;
+}
+
+function buildEchoTermSets(questionText?: string): { zh: Set<string>; en: Set<string> } {
+  const zh = new Set<string>();
+  const en = new Set<string>();
+  const q = (questionText ?? "").trim();
+  if (!q || q.includes("自由原创文风")) return { zh, en };
+  for (const entry of COMPILED_ZH_TERMS) {
+    if (q.includes(entry.term)) zh.add(entry.term);
+  }
+  for (const entry of COMPILED_EN_TERMS) {
+    entry.regex.lastIndex = 0;
+    if (entry.regex.test(q)) en.add(entry.term);
+  }
+  return { zh, en };
 }
 
 function scoreSingleText(text: string, opts: ScoreOptions = {}): RawTextScore {
   const clean = text.trim();
+  const echoSets = buildEchoTermSets(opts.questionText);
   const nonSpaceChars = clean.replace(/\s+/g, "");
   const charCount = nonSpaceChars.length;
   const cjkCount = (clean.match(/[\u4e00-\u9fff]/g) || []).length;
@@ -715,12 +731,17 @@ function scoreSingleText(text: string, opts: ScoreOptions = {}): RawTextScore {
           for (let k = pos; k < pos + tLen; k++) usedZh[k] = 1;
           const prefix = cText.slice(0, pos);
           const negMult = getZhNegationMultiplier(prefix, entry.inherentlyNegated);
-          const eff = clause.weight * negMult;
+          // Question-Echo Masking: attenuate lexicon words echoed straight from the prompt
+          const isEcho = echoSets.zh.has(entry.term);
+          const echoMult = isEcho ? 0.2 : 1.0;
+          const eff = clause.weight * negMult * echoMult;
           ruleSignedEvidence[entry.rule.key] += eff;
-          if (negMult > 0) {
+          if (negMult > 0 && !isEcho) {
             ruleHits[entry.rule.key] += 1;
           }
-          totalLexicalHits += 1;
+          if (!isEcho) {
+            totalLexicalHits += 1;
+          }
         }
         pos += tLen;
       }
@@ -745,12 +766,16 @@ function scoreSingleText(text: string, opts: ScoreOptions = {}): RawTextScore {
           for (let k = start; k < end; k++) usedEn[k] = 1;
           const prefix = cText.slice(0, start);
           const negMult = getEnNegationMultiplier(prefix);
-          const eff = clause.weight * negMult;
+          const isEcho = echoSets.en.has(entry.term);
+          const echoMult = isEcho ? 0.2 : 1.0;
+          const eff = clause.weight * negMult * echoMult;
           ruleSignedEvidence[entry.rule.key] += eff;
-          if (negMult > 0) {
+          if (negMult > 0 && !isEcho) {
             ruleHits[entry.rule.key] += 1;
           }
-          totalLexicalHits += 1;
+          if (!isEcho) {
+            totalLexicalHits += 1;
+          }
         }
       }
     }
@@ -940,7 +965,8 @@ function computeSentenceAttributions(
   answer: string,
   baseScore: RawTextScore,
   finalTopMbti: MbtiCode,
-  qIdx: number
+  qIdx: number,
+  questionText?: string
 ): SentenceAttribution[] {
   const spans = segmentSentencesWithOffsets(answer);
   if (spans.length === 0) return [];
@@ -949,6 +975,7 @@ function computeSentenceAttributions(
     fixedNormBase: baseScore.structural.normBase,
     fixedSentenceCount: spans.length,
     omitStructuralDrift: true,
+    questionText,
   });
   const baseProbMap = new Map(fixedBase.probabilities.map((p) => [p.mbti, p.probability]));
 
@@ -962,6 +989,7 @@ function computeSentenceAttributions(
         fixedNormBase: baseScore.structural.normBase,
         fixedSentenceCount: spans.length,
         omitStructuralDrift: true,
+        questionText,
       });
       const pertMap = new Map(perturbed.probabilities.map((p) => [p.mbti, p.probability]));
 
@@ -1093,7 +1121,7 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
   const validEntries = entries.filter((e) => e.answer.trim().length > 0);
   const scored = validEntries.map((entry) => ({
     entry,
-    raw: scoreSingleText(entry.answer),
+    raw: scoreSingleText(entry.answer, { questionText: entry.questionText }),
   }));
 
   const maxEntropy = Math.log(16);
@@ -1108,7 +1136,18 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
   const normWeights = rawWeights.map((w) => w / totalWeight);
 
   const fullCorpus = validEntries.map((e) => e.answer.trim()).join("\n");
-  const corpusScore = scoreSingleText(fullCorpus);
+  const allQuestionTexts = validEntries.map((e) => e.questionText).join("\n");
+  const corpusScore = scoreSingleText(fullCorpus, { questionText: allQuestionTexts });
+  // Aggregate echo-aware ruleHits & totalLexicalHits cleanly from per-question scans
+  const aggRuleHits: Record<string, number> = {};
+  let aggTotalLexicalHits = 0;
+  for (const rule of LEXICON_RULES) aggRuleHits[rule.key] = 0;
+  for (const { raw } of scored) {
+    aggTotalLexicalHits += raw.totalLexicalHits;
+    for (const rule of LEXICON_RULES) {
+      aggRuleHits[rule.key] += raw.ruleHits[rule.key] ?? 0;
+    }
+  }
 
   const weightedAxis: AxisScores = { ie: 0, ns: 0, tf: 0, pj: 0 };
   let weightedEmo = 0;
@@ -1136,12 +1175,12 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
   );
   const totalChars = Math.max(1, corpusScore.structural.charCount);
   const signalWeak =
-    maxAxisMag < 0.08 || (corpusScore.totalLexicalHits === 0 && maxAxisMag < 0.14);
+    maxAxisMag < 0.08 || (aggTotalLexicalHits === 0 && maxAxisMag < 0.14);
 
   const sufficiency = buildSufficiency(
     totalChars,
     validEntries.length,
-    corpusScore.totalLexicalHits,
+    aggTotalLexicalHits,
     corpusScore.structural.cjkRatio,
     signalWeak
   );
@@ -1169,11 +1208,17 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
     topProbability: raw.probabilities[0].probability,
     probabilities: raw.probabilities,
     axisScores: raw.axis,
-    attributions: computeSentenceAttributions(entry.answer, raw, finalTopMbti, idx),
+    attributions: computeSentenceAttributions(
+      entry.answer,
+      raw,
+      finalTopMbti,
+      idx,
+      entry.questionText
+    ),
   }));
 
   const fingerprints: LinguisticFingerprint[] = LEXICON_RULES.map((rule) => {
-    const hits = corpusScore.ruleHits[rule.key] ?? 0;
+    const hits = aggRuleHits[rule.key] ?? 0;
     const per100 = (hits / totalChars) * 100;
     const norm = Math.round(clamp((Math.log1p(per100 * 3.2) / Math.log(12)) * 100, 6, 98));
     return {
@@ -1223,7 +1268,7 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
     fingerprints,
     perQuestion,
     signalWeak,
-    lexicalHitCount: corpusScore.totalLexicalHits,
+    lexicalHitCount: aggTotalLexicalHits,
     cjkRatio: Number(corpusScore.structural.cjkRatio.toFixed(2)),
     sufficiency,
     emotionalSensitivity,
@@ -1252,6 +1297,7 @@ export function fuseDualEngines(
   sufficiency: SignalSufficiency;
   emotionalSensitivity: EmotionalSensitivitySnapshot;
   signalWeak: boolean;
+  borderlineAxes: Array<keyof AxisScores>;
 } {
   const defaultSufficiency =
     engine1.sufficiency ??
@@ -1265,6 +1311,9 @@ export function fuseDualEngines(
   const defaultEmotion = engine1.emotionalSensitivity ?? buildEmotionalSnapshot(0);
 
   if (!semanticAxis || !semanticProbs || semanticProbs.length === 0) {
+    const borderlineOnly1 = (["ie", "ns", "tf", "pj"] as Array<keyof AxisScores>).filter(
+      (k) => Math.abs(engine1.axisScores[k]) < 0.2
+    );
     return {
       fusedAxis: engine1.axisScores,
       fusedProbabilities: engine1.probabilities,
@@ -1277,6 +1326,7 @@ export function fuseDualEngines(
       sufficiency: defaultSufficiency,
       emotionalSensitivity: defaultEmotion,
       signalWeak: Boolean(engine1.signalWeak),
+      borderlineAxes: borderlineOnly1,
     };
   }
 
@@ -1334,7 +1384,11 @@ export function fuseDualEngines(
     fusedJungian[fn] = Math.round(clamp(v2 * 0.6 + v1 * 0.15 + stackBaseline[fn] * 0.25, 12, 96));
   }
 
-  // Honest 0..100% inter-engine consensus (Euclidean proximity + directional cosine similarity)
+  const borderlineAxes = (["ie", "ns", "tf", "pj"] as Array<keyof AxisScores>).filter(
+    (k) => Math.abs(fusedAxis[k]) < 0.2
+  );
+
+  // Honest 0..100% inter-engine consensus (proximity + directional cosine + per-axis polarity agreement, damped when multiple axes hover near zero)
   const v1Arr = [engine1.axisScores.ie, engine1.axisScores.ns, engine1.axisScores.tf, engine1.axisScores.pj];
   const v2Arr = [semanticAxis.ie, semanticAxis.ns, semanticAxis.tf, semanticAxis.pj];
   const dist = Math.sqrt(
@@ -1342,15 +1396,31 @@ export function fuseDualEngines(
   );
   const proxScore = clamp(1 - dist / 3.4, 0, 1);
 
+  let signAgreeSum = 0;
+  for (let i = 0; i < 4; i++) {
+    const a = v1Arr[i];
+    const b = v2Arr[i];
+    if (Math.abs(a) < 0.08 || Math.abs(b) < 0.08) {
+      // One or both engines lacked directional certainty on this axis -> neutral 0.5 instead of artificial 1.0 agreement
+      signAgreeSum += 0.5;
+    } else if (Math.sign(a) === Math.sign(b)) {
+      signAgreeSum += 1.0;
+    }
+  }
+  const signAgreement = signAgreeSum / 4;
+
   const norm1 = Math.sqrt(v1Arr.reduce((acc, x) => acc + x * x, 0));
   const norm2 = Math.sqrt(v2Arr.reduce((acc, x) => acc + x * x, 0));
   let consensusRaw: number;
   if (norm1 > 0.12 && norm2 > 0.12) {
     const dot = v1Arr.reduce((acc, val, i) => acc + val * v2Arr[i], 0);
     const cosSim = clamp((dot / (norm1 * norm2) + 1) / 2, 0, 1);
-    consensusRaw = 0.55 * proxScore + 0.45 * cosSim;
+    consensusRaw = 0.45 * proxScore + 0.35 * cosSim + 0.2 * signAgreement;
   } else {
-    consensusRaw = proxScore;
+    consensusRaw = 0.65 * proxScore + 0.35 * signAgreement;
+  }
+  if (borderlineAxes.length >= 2) {
+    consensusRaw *= 1 - 0.06 * (borderlineAxes.length - 1);
   }
   const consensusScore = Math.round(clamp(consensusRaw * 100, 0, 99));
 
@@ -1358,11 +1428,17 @@ export function fuseDualEngines(
   const e2Top = axisToQuadrantMbti(semanticAxis);
   const fusedTop = fusedProbabilities[0].mbti;
 
+  const axisNameMap: Record<keyof AxisScores, string> = {
+    ie: "内倾/外倾",
+    ns: "实感/直觉",
+    tf: "情感/思考",
+    pj: "感知/判断",
+  };
   const gaps: Array<{ label: string; gap: number }> = [
-    { label: "内倾/外倾", gap: Math.abs(engine1.axisScores.ie - semanticAxis.ie) },
-    { label: "实感/直觉", gap: Math.abs(engine1.axisScores.ns - semanticAxis.ns) },
-    { label: "情感/思考", gap: Math.abs(engine1.axisScores.tf - semanticAxis.tf) },
-    { label: "感知/判断", gap: Math.abs(engine1.axisScores.pj - semanticAxis.pj) },
+    { label: axisNameMap.ie, gap: Math.abs(engine1.axisScores.ie - semanticAxis.ie) },
+    { label: axisNameMap.ns, gap: Math.abs(engine1.axisScores.ns - semanticAxis.ns) },
+    { label: axisNameMap.tf, gap: Math.abs(engine1.axisScores.tf - semanticAxis.tf) },
+    { label: axisNameMap.pj, gap: Math.abs(engine1.axisScores.pj - semanticAxis.pj) },
   ].sort((a, b) => b.gap - a.gap);
 
   let divergenceNote: string;
@@ -1375,6 +1451,11 @@ export function fuseDualEngines(
     divergenceNote = `表里一致（${verifyLabel}）：你的表达风格与观点背后的深层思路不约而同指向 ${e1Top}（${MBTI_PROFILES[e1Top].title}），外在表达与内在取向高度合拍。`;
   } else {
     divergenceNote = `有趣的表里反差（${verifyLabel}）：表达特征更接近 ${e1Top}，而观点背后的核心思路更像 ${e2Top}（主要分歧在「${gaps[0].label}」），综合加权后落点为 ${fusedTop}。`;
+  }
+
+  if (borderlineAxes.length >= 2 && !signalWeak) {
+    const borderNames = borderlineAxes.map((k) => axisNameMap[k]).join("、");
+    divergenceNote += ` 其中「${borderNames}」处于近中轴弹性区，Top-3 及同象限近邻类型均具较高参考价值。`;
   }
 
   const emotionalSensitivity = semanticEmotion
@@ -1394,5 +1475,6 @@ export function fuseDualEngines(
     sufficiency: defaultSufficiency,
     emotionalSensitivity,
     signalWeak,
+    borderlineAxes,
   };
 }

@@ -1,5 +1,5 @@
 import type { AnalysisMode, DraftState, FusedReport, LlmClientConfig } from "@/types/aimbti";
-import { DEFAULT_10_IDS, QUICK_5_IDS } from "@/data/questions";
+import { BATTERY_VERSION, DEFAULT_10_IDS, QUICK_5_IDS } from "@/data/questions";
 
 const DB_NAME = "lexiprism-aimbti-db";
 const DB_VERSION = 1;
@@ -38,10 +38,12 @@ function openDB(): Promise<IDBDatabase | null> {
 export function createEmptyDraft(mode: AnalysisMode, qaLength: 5 | 10 = 10): DraftState {
   return {
     v: 3,
+    batteryVersion: BATTERY_VERSION,
     mode,
     qaLength,
     order: mode === "qa" ? (qaLength === 5 ? [...QUICK_5_IDS] : [...DEFAULT_10_IDS]) : [],
     answersByQuestion: {},
+    questionTextSnapshots: {},
     current: 0,
     styleText: "",
     updatedAt: 0,
@@ -128,15 +130,22 @@ export async function seedDraftFromReport(report: FusedReport): Promise<void> {
   } else {
     const order = report.engine1.perQuestion.map((q) => q.questionId);
     const answersByQuestion: Record<number, string> = {};
+    const questionTextSnapshots: Record<number, string> = {};
     for (const q of report.engine1.perQuestion) {
       answersByQuestion[q.questionId] = q.answer;
+      if (q.questionText) {
+        questionTextSnapshots[q.questionId] = q.questionText;
+      }
     }
+    const usesBalancedPrompts = order.some((id) => id >= 102);
     await saveDraft({
       v: 3,
+      batteryVersion: usesBalancedPrompts ? BATTERY_VERSION : 1,
       mode: "qa",
       qaLength: order.length <= 5 ? 5 : 10,
       order,
       answersByQuestion,
+      questionTextSnapshots,
       current: 0,
       styleText: "",
       updatedAt: Date.now(),

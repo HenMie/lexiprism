@@ -513,11 +513,21 @@ function ResultWorkspaceInner() {
                   )}
                 </div>
 
-                {(report?.signalWeak ?? activeEngine1.signalWeak) && (
+                {(report?.signalWeak ?? activeEngine1.signalWeak) ? (
                   <p className="mt-2.5 mb-0 rounded border border-[#d8dadd] bg-[#f7f7f7] px-3 py-2 text-[11px] leading-relaxed text-[#404040]">
                     当前文字在四维上的倾向整体较均衡，上方类型仅作温和初探；补充更具体的日常决策或精力恢复场景，轮廓会清晰得多。
                   </p>
-                )}
+                ) : (report?.borderlineAxes?.length ?? 0) >= 2 ? (
+                  <p className="mt-2.5 mb-0 rounded border border-[#d8dadd] bg-[#f7f7f7] px-3 py-2 text-[11px] leading-relaxed text-[#404040]">
+                    你的{" "}
+                    <strong className="text-[#0a0b0a]">
+                      {(report?.borderlineAxes ?? [])
+                        .map((k) => ({ ie: "I/E", ns: "S/N", tf: "F/T", pj: "P/J" })[k])
+                        .join("、")}
+                    </strong>{" "}
+                    维度落在近中轴弹性区（双面兼具或对应情景线索偏少），建议把右侧 Top-3 与下方近邻类型一并对照参考。
+                  </p>
+                ) : null}
 
                 <p className="mt-3 mb-0 border-l-2 border-[#0a0b0a] pl-3.5 text-sm font-bold leading-relaxed text-[#0a0b0a]">
                   「{report?.engine2.headline || activeProfile.oneLiner}」
@@ -666,13 +676,19 @@ function ResultWorkspaceInner() {
                   const pct = Math.round(((fusedVal + 1) / 2) * 100);
                   const e1Pct = Math.round(((e1Val + 1) / 2) * 100);
                   const e2Pct = e2Val !== undefined ? Math.round(((e2Val + 1) / 2) * 100) : null;
+                  const isBorderline = Math.abs(fusedVal) < 0.2;
 
                   return (
                     <div key={ax.key}>
-                      <div className="mb-1.5 flex justify-between text-xs font-bold tabular-nums">
+                      <div className="mb-1.5 flex items-center justify-between text-xs font-bold tabular-nums">
                         <span className={pct < 50 ? "text-[#0a0b0a]" : "text-[#595b5e]"}>
                           {ax.left} {100 - pct}%
                         </span>
+                        {isBorderline && (
+                          <span className="rounded-full border border-[#d0d2d6] bg-[#f7f7f7] px-1.5 py-0.5 text-[10px] font-semibold text-[#595b5e]">
+                            近中轴
+                          </span>
+                        )}
                         <span className={pct >= 50 ? "text-[#0a0b0a]" : "text-[#595b5e]"}>
                           {pct}% {ax.right}
                         </span>

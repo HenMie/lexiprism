@@ -101,7 +101,7 @@ export function scoreEmbeddingVector(rawVec: number[]): {
  * explicitly negates dense trait nouns (e.g. "不喜欢逻辑、效率、规则").
  */
 const EXPLICIT_NEGATION_RE =
-  /(?:一点也不|绝不|从不|并不|不是|不喜欢|不认同|不看重|不在乎|讨厌|反感|排斥|拒绝|厌恶|受不了|从来不|rather than|don't like|dislike|hate)/gi;
+  /(?:一点也不|绝不|从不|并不|不是|没有什么|没那么|不喜欢|不认同|不看重|不在乎|讨厌|反感|排斥|拒绝|厌恶|受不了|从来不|算不上|rather than|don't like|dislike|hate)/gi;
 
 function countExplicitNegations(text: string): number {
   return (text.match(EXPLICIT_NEGATION_RE) || []).length;
@@ -116,6 +116,11 @@ function blendAxisValue(
   // When lexical engine detected strong opposite-sign explicit negation, give it safety-valve authority
   if (hasStrongNegationConflict) {
     return clamp(embVal * 0.35 + lexVal * 0.65, -0.92, 0.92);
+  }
+  // When denoised & echo-masked lexical engine has a strong, unambiguous opposite-sign signal
+  // (e.g. "重要的人" + "开心" while causal last-token embedding latched onto concluding "价值"), balance both
+  if (Math.abs(lexVal) >= 0.45 && Math.sign(lexVal) !== Math.sign(embVal)) {
+    return clamp(embVal * 0.52 + lexVal * 0.48, -0.92, 0.92);
   }
   // When lexical engine has almost zero hits (implicit semantics), rely primarily on Qwen3 embeddings
   const wEmb = lexHits === 0 ? 0.92 : Math.abs(lexVal) < 0.08 ? 0.86 : 0.76;
@@ -262,10 +267,46 @@ export async function runEmbeddingEnhancedEngine1(
   const corpusEmbScore = scoreEmbeddingVector(Array.from(centroid));
   if (!corpusEmbScore) return null;
 
-  // Per-question hybrid fusion (Qwen3 Linear Probe + Negation-Aware Local LexiStat)
+  // Per-question hybrid fusion (Qwen3 Linear Probe + Causal Last-Token Debiasing + Denoised LexiStat)
   const maxEntropy = Math.log(16);
   const perQBlended = baseEngine1.perQuestion.map((qSnap, idx) => {
-    const emb = scoredCache[answerIndices[idx]]!;
+    const rawWholeEmb = scoredCache[answerIndices[idx]]!;
+    // Causal decoder embeddings (Qwen3-Embedding-8B) can over-weight the final few tokens of a paragraph.
+    // Mixing 65% whole-answer vector with 35% length-weighted sentence-mean vector preserves middle-clause intent.
+    const sentEmbs: Array<{ score: NonNullable<(typeof scoredCache)[number]>; w: number }> = [];
+    for (const attr of qSnap.attributions) {
+      const sIdx = sentIndexMap.get(attr.id);
+      if (sIdx !== undefined && scoredCache[sIdx]) {
+        sentEmbs.push({
+          score: scoredCache[sIdx]!,
+          w: Math.log1p(Math.max(6, attr.sentence.trim().length)),
+        });
+      }
+    }
+    let emb = rawWholeEmb;
+    if (sentEmbs.length >= 2) {
+      const sSumW = sentEmbs.reduce((acc, x) => acc + x.w, 0) || 1;
+      const meanAxis: AxisScores = { ie: 0, ns: 0, tf: 0, pj: 0 };
+      let meanEmo = 0;
+      for (const item of sentEmbs) {
+        const nw = item.w / sSumW;
+        meanAxis.ie += item.score.axis.ie * nw;
+        meanAxis.ns += item.score.axis.ns * nw;
+        meanAxis.tf += item.score.axis.tf * nw;
+        meanAxis.pj += item.score.axis.pj * nw;
+        meanEmo += item.score.emotionalScore * nw;
+      }
+      emb = {
+        axis: {
+          ie: clamp(rawWholeEmb.axis.ie * 0.65 + meanAxis.ie * 0.35, -0.92, 0.92),
+          ns: clamp(rawWholeEmb.axis.ns * 0.65 + meanAxis.ns * 0.35, -0.92, 0.92),
+          tf: clamp(rawWholeEmb.axis.tf * 0.65 + meanAxis.tf * 0.35, -0.92, 0.92),
+          pj: clamp(rawWholeEmb.axis.pj * 0.65 + meanAxis.pj * 0.35, -0.92, 0.92),
+        },
+        emotionalScore: clamp(rawWholeEmb.emotionalScore * 0.65 + meanEmo * 0.35, -0.92, 0.92),
+      };
+    }
+
     const negCount = countExplicitNegations(qSnap.answer);
     const lexHits = baseEngine1.lexicalHitCount ?? 0;
 
@@ -451,7 +492,7 @@ export async function runEmbeddingEnhancedEngine1(
 
   return {
     ...baseEngine1,
-    engineName: `LexiEmbed (${PROBE.model} Probe v2) + LexiStat v2`,
+    engineName: `LexiEmbed (${PROBE.model} Probe v3) + LexiStat v2`,
     latencyMs: baseEngine1.latencyMs + embLatency,
     axisScores: fusedAxis,
     probabilities,

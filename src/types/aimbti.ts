@@ -176,6 +176,8 @@ export interface FusedReport {
   sufficiency?: SignalSufficiency;
   emotionalSensitivity?: EmotionalSensitivitySnapshot;
   signalWeak?: boolean;
+  /** Axes whose absolute fused score sits in the near-neutral boundary band (|score| < 0.20) */
+  borderlineAxes?: Array<keyof AxisScores>;
 }
 
 export interface LlmClientConfig {
@@ -188,10 +190,14 @@ export interface LlmClientConfig {
 
 export interface DraftState {
   v: 3;
+  /** Question battery version (1 = pre-P2 legacy philosophy bank, 2 = balanced 4-axis bank) */
+  batteryVersion?: number;
   mode: AnalysisMode;
   qaLength: 5 | 10;
   order: number[];
   answersByQuestion: Record<number, string>;
+  /** Snapshots the exact prompt text shown when each question was answered, preventing prompt-revision mismatches */
+  questionTextSnapshots?: Record<number, string>;
   current: number;
   styleText: string;
   updatedAt: number;
