@@ -1,0 +1,33 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Environment
+.env
+.env*.local
+
+# Debug / OS
+npm-debug.log*
+.DS_Store
+*.tsbuildinfo
+next-env.d.ts
+
+# Vercel
+.vercel
+
+# Duplicate source plates (runtime copies live in public/assets/)
+/assets/
+
+# Impeccable runtime scratch (keep config.json, surfaces/, design.json, PRODUCT.md, DESIGN.md!)
+.impeccable/config.local.json
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/build/
+.impeccable/reference/

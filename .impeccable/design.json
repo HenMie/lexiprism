@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T23:08:00.000Z",
+  "title": "Design System: 言棱 · LexiPrism",
+  "seededFrom": {
+    "world": "dream-surreal-impossible-worlds-alphabet-storm",
+    "seed": "d9858daa5807be78",
+    "comp": ".impeccable/mocks/decision/challenger-alphabet.png"
+  },
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Storm Ink",
+        "canonical": "#0a0b0a",
+        "tonalRamp": [
+          "oklch(15% 0.002 145)",
+          "oklch(26% 0.002 145)",
+          "oklch(38% 0.002 145)",
+          "oklch(50% 0.002 145)",
+          "oklch(62% 0.002 145)",
+          "oklch(74% 0.001 145)",
+          "oklch(85% 0.001 145)",
+          "oklch(95% 0.001 145)"
+        ]
+      },
+      "ink-hover": {
+        "role": "primary",
+        "displayName": "Charcoal Hover",
+        "canonical": "#242628",
+        "tonalRamp": [
+          "oklch(16% 0.004 248)",
+          "oklch(26% 0.005 248)",
+          "oklch(38% 0.005 248)",
+          "oklch(50% 0.005 248)",
+          "oklch(62% 0.004 248)",
+          "oklch(74% 0.003 248)",
+          "oklch(85% 0.002 248)",
+          "oklch(95% 0.001 248)"
+        ]
+      },
+      "ink-body": {
+        "role": "neutral",
+        "displayName": "Reading Charcoal",
+        "canonical": "#1c1d1e",
+        "tonalRamp": [
+          "oklch(16% 0.002 248)",
+          "oklch(24% 0.002 248)",
+          "oklch(36% 0.002 248)",
+          "oklch(48% 0.002 248)",
+          "oklch(60% 0.002 248)",
+          "oklch(73% 0.001 248)",
+          "oklch(85% 0.001 248)",
+          "oklch(95% 0.001 248)"
+        ]
+      },
+      "slate": {
+        "role": "neutral",
+        "displayName": "Storm Slate",
+        "canonical": "#404040",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(26% 0 0)",
+          "oklch(37% 0 0)",
+          "oklch(49% 0 0)",
+          "oklch(61% 0 0)",
+          "oklch(73% 0 0)",
+          "oklch(85% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "rain": {
+        "role": "neutral",
+        "displayName": "Rain Gray",
+        "canonical": "#595b5e",
+        "tonalRamp": [
+          "oklch(16% 0.004 255)",
+          "oklch(28% 0.005 255)",
+          "oklch(39% 0.006 255)",
+          "oklch(47% 0.006 255)",
+          "oklch(59% 0.006 255)",
+          "oklch(72% 0.005 255)",
+          "oklch(84% 0.003 255)",
+          "oklch(95% 0.001 255)"
+        ]
+      },
+      "silver-display": {
+        "role": "neutral",
+        "displayName": "Metallic Silver Display",
+        "canonical": "#6d727c",
+        "tonalRamp": [
+          "oklch(16% 0.008 260)",
+          "oklch(28% 0.012 260)",
+          "oklch(40% 0.015 260)",
+          "oklch(55% 0.016 260)",
+          "oklch(64% 0.014 260)",
+          "oklch(74% 0.011 260)",
+          "oklch(85% 0.006 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "rule-strong": {
+        "role": "neutral",
+        "displayName": "Reinforced Rule Gray",
+        "canonical": "#9fa3a9",
+        "tonalRamp": [
+          "oklch(16% 0.005 260)",
+          "oklch(28% 0.007 260)",
+          "oklch(40% 0.008 260)",
+          "oklch(53% 0.009 260)",
+          "oklch(65% 0.009 260)",
+          "oklch(75% 0.008 260)",
+          "oklch(86% 0.005 260)",
+          "oklch(95% 0.002 260)"
+        ]
+      },
+      "silver": {
+        "role": "neutral",
+        "displayName": "Metallic Silver",
+        "canonical": "#bcbcbf",
+        "tonalRamp": [
+          "oklch(16% 0.003 285)",
+          "oklch(28% 0.004 285)",
+          "oklch(40% 0.005 285)",
+          "oklch(53% 0.005 285)",
+          "oklch(66% 0.005 285)",
+          "oklch(79% 0.004 285)",
+          "oklch(88% 0.003 285)",
+          "oklch(95% 0.001 285)"
+        ]
+      },
+      "control-border": {
+        "role": "neutral",
+        "displayName": "Control Stroke Gray",
+        "canonical": "#c5c7cb",
+        "tonalRamp": [
+          "oklch(16% 0.004 260)",
+          "oklch(28% 0.005 260)",
+          "oklch(41% 0.006 260)",
+          "oklch(54% 0.006 260)",
+          "oklch(68% 0.006 260)",
+          "oklch(82% 0.005 260)",
+          "oklch(89% 0.003 260)",
+          "oklch(96% 0.001 260)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Architectural Hairline",
+        "canonical": "#d8dadd",
+        "tonalRamp": [
+          "oklch(16% 0.003 260)",
+          "oklch(28% 0.004 260)",
+          "oklch(42% 0.005 260)",
+          "oklch(56% 0.005 260)",
+          "oklch(70% 0.005 260)",
+          "oklch(81% 0.005 260)",
+          "oklch(88% 0.004 260)",
+          "oklch(96% 0.002 260)"
+        ]
+      },
+      "rule-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Hairline",
+        "canonical": "#e5e6e8",
+        "tonalRamp": [
+          "oklch(16% 0.002 260)",
+          "oklch(29% 0.003 260)",
+          "oklch(43% 0.004 260)",
+          "oklch(57% 0.004 260)",
+          "oklch(71% 0.004 260)",
+          "oklch(83% 0.003 260)",
+          "oklch(92% 0.003 260)",
+          "oklch(96% 0.001 260)"
+        ]
+      },
+      "paper-deep": {
+        "role": "neutral",
+        "displayName": "Deep Paper Inset",
+        "canonical": "#efefed",
+        "tonalRamp": [
+          "oklch(16% 0.002 105)",
+          "oklch(28% 0.003 105)",
+          "oklch(42% 0.003 105)",
+          "oklch(56% 0.003 105)",
+          "oklch(70% 0.003 105)",
+          "oklch(82% 0.003 105)",
+          "oklch(91% 0.003 105)",
+          "oklch(95% 0.002 105)"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Matte Fiber Paper",
+        "canonical": "#f7f7f7",
+        "tonalRamp": [
+          "oklch(16% 0 0)",
+          "oklch(28% 0 0)",
+          "oklch(42% 0 0)",
+          "oklch(56% 0 0)",
+          "oklch(70% 0 0)",
+          "oklch(82% 0 0)",
+          "oklch(92% 0 0)",
+          "oklch(97% 0 0)"
+        ]
+      },
+      "paper-field": {
+        "role": "neutral",
+        "displayName": "Writing Chamber Cream",
+        "canonical": "#fcfcfb",
+        "tonalRamp": [
+          "oklch(16% 0.001 105)",
+          "oklch(29% 0.002 105)",
+          "oklch(43% 0.002 105)",
+          "oklch(57% 0.002 105)",
+          "oklch(71% 0.002 105)",
+          "oklch(83% 0.002 105)",
+          "oklch(93% 0.002 105)",
+          "oklch(99% 0.001 105)"
+        ]
+      },
+      "surface-white": {
+        "role": "neutral",
+        "displayName": "Pure Vellum White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(28% 0 0)",
+          "oklch(42% 0 0)",
+          "oklch(56% 0 0)",
+          "oklch(70% 0 0)",
+          "oklch(83% 0 0)",
+          "oklch(93% 0 0)",
+          "oklch(99% 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Monumental hero display headline (字句 / 即人格) with pure scaleY(1.06) lift and CSS alpha erosion masks (erode-top.png / erode-bottom.png)."
+      },
+      "archetype-code": {
+        "displayName": "Archetype Code",
+        "purpose": "Barlow Condensed 700 four-letter MBTI codes (INTP, INFJ) and brand monogram (LP) paired beside Chinese titles."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Workspace page titles, below-the-fold Chinese section headings (zero English eyebrow kickers), and primary archetype names."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card headers, 4-column hero strip headings, editorial spec titles, and philosophical Q&A question prompts."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Generously leaded Chinese reading prose, writing chamber textareas, and LOSO sentence-attribution passages."
+      },
+      "label": {
+        "displayName": "Label & Telemetry",
+        "purpose": "Left-rail links, domain spec labels (引擎一 · 文风 / 引擎二 · 语义 / 本地 · 主权), buttons, filter pills, 4-axis percentages, latencies, and tabular counters."
+      }
+    },
+    "shadows": [
+      {
+        "name": "surface-rest",
+        "value": "none",
+        "purpose": "Default flat elevation for below-the-fold architectural matrices, workspace cards, and rails; separation uses 1px #d8dadd hairlines."
+      },
+      {
+        "name": "overlay-sheet",
+        "value": "0 25px 50px -12px rgb(0 0 0 / 0.25)",
+        "purpose": "Floating slide-over drawers (API Settings, Follow-Up Chat) and pre-submit confirmation modal."
+      },
+      {
+        "name": "scrim-backdrop",
+        "value": "rgba(10, 11, 10, 0.25) with backdrop-filter: blur(2px)",
+        "purpose": "Translucent backdrop behind open drawers and modals."
+      },
+      {
+        "name": "metallic-edge-relief",
+        "value": "text-shadow: 0 -1px 0 rgba(255, 255, 255, 0.9), 0 1px 1px rgba(10, 11, 10, 0.14)",
+        "purpose": "Crisp top highlight and subtle underside relief on hero Barlow Condensed INTP display code (#6d727c)."
+      },
+      {
+        "name": "focus-ring",
+        "value": "1.5px solid #0a0b0a (outline-offset: 2px)",
+        "purpose": "Global crisp monochrome keyboard focus outline."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-storm-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Signature deceleration curve for hero CTA boundary dissolution mask and confined upward edge specks."
+      },
+      {
+        "name": "duration-cta-mask",
+        "value": "320ms",
+        "purpose": "Fade-in of 14% right-edge micro-speck dissolution mask (.cta-edge-dissolve-mask) on primary CTA hover/focus."
+      },
+      {
+        "name": "duration-cta-specks",
+        "value": "380ms (stagger 0ms–130ms across 4 confined upward glyphs: dy -8px..-14px, dx 2px..5px)",
+        "purpose": "Confined right-boundary glyph lift that never collides with neighboring secondary CTA."
+      },
+      {
+        "name": "duration-state-shift",
+        "value": "150ms ease",
+        "purpose": "Crisp color and border polarity transitions on buttons, chips, matrix cells, and index links."
+      },
+      {
+        "name": "storm-canvas-physics",
+        "value": "CSS alpha erosion masks (erode-top.png / erode-bottom.png) + static frame-0 mulberry32(20261221) lower burst (240 specks in #0a0b0a/#404040/#6d727c) + 64 live glyphs across 3 depth layers + #8a8f98 elliptical ripples (ry = rx * 0.11)",
+        "purpose": "Live interactive Canvas2D hero weather (z-index 17) clipped right of left rail (x > 10%) and above bottom strip (y < 78.5%)."
+      },
+      {
+        "name": "storm-condensation",
+        "value": "40 user characters spiraling inward (radial ease 0.032/frame)",
+        "purpose": "SSE streaming condensation banner on /result while Engine 2 infers Jungian functions."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "@media (prefers-reduced-motion: reduce) disables smooth scroll, CTA mask/speck transitions, and animated Canvas2D loops while preserving static CSS alpha masks and frame-0 lower burst",
+        "purpose": "Hard accessibility guardrail preserving static legibility and visual material identity."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "hero-desktop", "value": "900px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "comp", "value": "1344px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button (Confined Edge Dissolution)",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Solid Storm Ink primary CTA with a 14% right-edge micro-speck dissolution mask and confined upward glyph drift that never overlaps neighboring controls.",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\"><span>开始 10 题哲学简答</span><span class=\"ds-cta-mask\" aria-hidden=\"true\"></span><span class=\"ds-btn-glyph\" aria-hidden=\"true\" style=\"right:2px;top:-2px;--dx:2px;--dy:-11px;transition-delay:0ms\">言</span><span class=\"ds-btn-glyph\" aria-hidden=\"true\" style=\"right:10px;top:-3px;--dx:4px;--dy:-14px;transition-delay:50ms\">棱</span><span class=\"ds-btn-glyph\" aria-hidden=\"true\" style=\"right:4px;top:4px;--dx:5px;--dy:-8px;transition-delay:95ms\">·</span><span class=\"ds-btn-glyph\" aria-hidden=\"true\" style=\"right:18px;top:-2px;--dx:3px;--dy:-12px;transition-delay:130ms\">思</span></button>",
+      "css": ".ds-btn-primary { position: relative; display: inline-flex; align-items: center; justify-content: center; padding: 10px 20px; border: none; border-radius: 6px; background: var(--ink, #0a0b0a); color: var(--paper, #f7f7f7); font-family: var(--font-body, 'Noto Sans SC', sans-serif); font-size: 13px; font-weight: 600; letter-spacing: 0.015em; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary:hover { background: #242628; } .ds-btn-primary:active { background: var(--ink, #0a0b0a); } .ds-btn-primary:focus-visible { outline: 1.5px solid var(--ink, #0a0b0a); outline-offset: 2px; } .ds-cta-mask { position: absolute; top: 0; right: 0; bottom: 0; width: 14%; pointer-events: none; border-radius: 0 6px 6px 0; background: radial-gradient(circle at 82% 28%, rgba(247, 247, 247, 0.42) 1px, transparent 1.5px), radial-gradient(circle at 90% 68%, rgba(247, 247, 247, 0.45) 1px, transparent 1.6px), linear-gradient(to right, transparent 0%, rgba(247, 247, 247, 0.22) 100%); opacity: 0; transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover .ds-cta-mask, .ds-btn-primary:focus-visible .ds-cta-mask { opacity: 1; } .ds-btn-glyph { position: absolute; font-size: 10px; font-weight: 700; color: var(--ink, #0a0b0a); opacity: 0; pointer-events: none; transform: translate(0, 0) scale(0.75); transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1); } .ds-btn-primary:hover .ds-btn-glyph, .ds-btn-primary:focus-visible .ds-btn-glyph { opacity: 0.72; transform: translate(var(--dx), var(--dy)) scale(1); }"
+    },
+    {
+      "name": "Secondary Outline Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Hairline-bordered secondary action button that flips polarity cleanly to solid Storm Ink on hover.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">粘贴文风速测</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; padding: 10px 18px; border: 1.25px solid var(--slate, #404040); border-radius: 6px; background: transparent; color: var(--ink, #0a0b0a); font-family: var(--font-body, 'Noto Sans SC', sans-serif); font-size: 13px; font-weight: 600; letter-spacing: 0.015em; cursor: pointer; transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease; } .ds-btn-secondary:hover { background: var(--ink, #0a0b0a); border-color: var(--ink, #0a0b0a); color: var(--paper, #f7f7f7); } .ds-btn-secondary:active { background: #242628; color: var(--paper, #f7f7f7); } .ds-btn-secondary:focus-visible { outline: 1.5px solid var(--ink, #0a0b0a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Utility Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button-utility",
+      "description": "Compact 28x28 square outlined icon control used in the lower left rail (and mobile Row 1) for storm toggle and API settings.",
+      "html": "<div class=\"ds-icon-group\"><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"切换实时文字风暴\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/></svg></button><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"双引擎与密钥设置\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.85\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 17c2 0 2.8-1 2.8-2.8V10c0-2 1-3.3 3.2-3\"/><path d=\"M9 11.2h5.7\"/></svg></button></div>",
+      "css": ".ds-icon-group { display: inline-flex; gap: 8px; } .ds-icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #c5c7cb; border-radius: 4px; background: transparent; color: #2b2c2e; cursor: pointer; transition: border-color 150ms ease, color 150ms ease; } .ds-icon-btn:hover { border-color: var(--ink, #0a0b0a); color: var(--ink, #0a0b0a); } .ds-icon-btn:focus-visible { outline: 1.5px solid var(--ink, #0a0b0a); outline-offset: 2px; }"
+    },
+    {
+      "name": "Filter & Engine Pill",
+      "kind": "chip",
+      "refersTo": "chip-pill",
+      "description": "Full-pill tag for dual-engine indicators, question categories, and sandbox presets with solid-ink active polarity flip.",
+      "html": "<div class=\"ds-chip-row\"><button type=\"button\" class=\"ds-chip ds-chip-active\">全部</button><button type=\"button\" class=\"ds-chip\">文风引擎</button><button type=\"button\" class=\"ds-chip\">推理引擎</button></div>",
+      "css": ".ds-chip-row { display: inline-flex; flex-wrap: wrap; gap: 8px; } .ds-chip { display: inline-flex; align-items: center; padding: 4px 12px; border: 1px solid #c5c7cb; border-radius: 9999px; background: transparent; color: var(--slate, #404040); font-family: var(--font-body, 'Noto Sans SC', sans-serif); font-size: 12px; font-weight: 600; line-height: 1.25; cursor: pointer; transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease; } .ds-chip:hover { border-color: var(--ink, #0a0b0a); color: var(--ink, #0a0b0a); } .ds-chip:focus-visible { outline: 1.5px solid var(--ink, #0a0b0a); outline-offset: 2px; } .ds-chip-active { border-color: var(--ink, #0a0b0a); background: var(--ink, #0a0b0a); color: var(--paper, #f7f7f7); } .ds-chip-active:hover { color: var(--paper, #f7f7f7); }"
+    },
+    {
+      "name": "Editorial Hairline Spec Row",
+      "kind": "card",
+      "refersTo": "spec-table-row",
+      "description": "Zero-radius matte-paper specification row anchored by semantic Chinese domain labels and 1px architectural hairlines below the fold.",
+      "html": "<div class=\"ds-spec-row\"><div class=\"ds-spec-tag\">引擎一 · 文风</div><h3 class=\"ds-spec-title\">毫秒级心理语言学 + 真实 LOSO 归因</h3><p class=\"ds-spec-body\">完整保留中英混排字符索引，按作答长度与低熵信息量动态加权融合多题，逐句计算正反向归因权重。</p><div class=\"ds-spec-metric\">24 维特征 · 精确偏移</div></div>",
+      "css": ".ds-spec-row { display: grid; grid-template-columns: 96px 1.1fr 1.6fr auto; gap: 16px; align-items: baseline; padding: 20px 0; border-top: 1px solid var(--rule, #d8dadd); border-bottom: 1px solid var(--rule, #d8dadd); background: transparent; color: var(--ink, #0a0b0a); font-family: var(--font-body, 'Noto Sans SC', sans-serif); } .ds-spec-tag { font-size: 12px; font-weight: 700; color: var(--rain, #595b5e); } .ds-spec-title { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -0.015em; } .ds-spec-body { margin: 0; font-size: 13px; line-height: 1.65; color: var(--slate, #404040); } .ds-spec-metric { font-size: 12px; font-weight: 600; color: var(--rain, #595b5e); font-variant-numeric: tabular-nums; white-space: nowrap; }"
+    },
+    {
+      "name": "Vellum Workspace Card",
+      "kind": "card",
+      "refersTo": "card-vellum",
+      "description": "Shadowless translucent vellum card framed by a 1px architectural hairline for cognitive profiles and Jungian signal blocks inside workspaces.",
+      "html": "<section class=\"ds-card\"><header class=\"ds-card-head\"><div><span class=\"ds-card-code\">INTP</span><span class=\"ds-card-title\">逻辑学家</span></div><span class=\"ds-card-pct\">41.8%</span></header><p class=\"ds-card-quote\">「先核对前提，再决定是否推翻整座模型。」</p><div class=\"ds-card-metrics\"><div class=\"ds-card-metric\"><div class=\"ds-card-metric-row\"><span>Ti</span><span>89%</span></div><div class=\"ds-card-bar\"><span style=\"width:89%\"></span></div></div><div class=\"ds-card-metric\"><div class=\"ds-card-metric-row\"><span>Ne</span><span>82%</span></div><div class=\"ds-card-bar\"><span style=\"width:82%\"></span></div></div></div></section>",
+      "css": ".ds-card { max-width: 380px; padding: 20px; border: 1px solid var(--rule, #d8dadd); border-radius: 6px; background: rgba(255, 255, 255, 0.8); color: var(--ink, #0a0b0a); font-family: var(--font-body, 'Noto Sans SC', sans-serif); transition: border-color 150ms ease; } .ds-card:hover { border-color: var(--ink, #0a0b0a); } .ds-card-head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 12px; border-bottom: 1px solid #e5e6e8; } .ds-card-code { font-family: var(--font-condensed, 'Barlow Condensed', sans-serif); font-size: 32px; font-weight: 700; line-height: 0.96; letter-spacing: 0.06em; color: #6d727c; text-shadow: 0 -1px 0 rgba(255, 255, 255, 0.9), 0 1px 1px rgba(10, 11, 10, 0.14); margin-right: 8px; } .ds-card-title { font-size: 18px; font-weight: 800; } .ds-card-pct { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; } .ds-card-quote { margin: 14px 0; padding-left: 12px; border-left: 2px solid var(--ink, #0a0b0a); font-size: 13px; font-weight: 600; line-height: 1.6; color: #1c1d1e; } .ds-card-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .ds-card-metric-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; } .ds-card-bar { height: 4px; border-radius: 9999px; background: #e2e3e6; overflow: hidden; } .ds-card-bar span { display: block; height: 100%; background: var(--ink, #0a0b0a); }"
+    },
+    {
+      "name": "Writing Chamber Input",
+      "kind": "input",
+      "refersTo": "input-chamber",
+      "description": "Still, generously leaded writing chamber textarea on Writing Chamber Cream that sharpens to a Storm Ink border on focus.",
+      "html": "<div class=\"ds-field-wrap\"><textarea class=\"ds-textarea\" rows=\"4\" placeholder=\"像平时自然聊天或写日记那样表达真实想法（支持中英混排，引擎 1 本地毫秒级响应）……\">很多争论其实只是定义没对齐，先检查前提比急着表态更重要。</textarea><div class=\"ds-field-meta\"><span>29 / 600 字</span><span>引擎 1 实测 118ms</span></div></div>",
+      "css": ".ds-field-wrap { max-width: 460px; font-family: var(--font-body, 'Noto Sans SC', sans-serif); } .ds-textarea { width: 100%; padding: 16px; border: 1px solid #c5c7cb; border-radius: 6px; background: #fcfcfb; color: var(--ink, #0a0b0a); font-family: inherit; font-size: 15px; line-height: 1.9; resize: vertical; transition: border-color 150ms ease, background-color 150ms ease; } .ds-textarea::placeholder { color: var(--rain, #595b5e); } .ds-textarea:focus { outline: none; border-color: var(--ink, #0a0b0a); background: #ffffff; } .ds-field-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; color: var(--rain, #595b5e); font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "Left Architectural Index Rail",
+      "kind": "nav",
+      "refersTo": "nav-rail",
+      "description": "138px monochrome index rail separating the 言棱 LP monogram, vertical navigation with active dot, and accessible #595b5e Engine 1 telemetry.",
+      "html": "<aside class=\"ds-rail\" aria-label=\"主导航与遥测\"><div><a href=\"#\" class=\"ds-brand\"><span class=\"ds-brand-cn\">言棱</span><span class=\"ds-brand-lp\">LP</span></a><div class=\"ds-brand-rule\"></div><nav class=\"ds-nav\"><a href=\"#\" class=\"ds-nav-link ds-nav-active\"><span>双引擎</span><span class=\"ds-nav-dot\"></span></a><a href=\"#\" class=\"ds-nav-link\"><span>简答判型</span></a><a href=\"#\" class=\"ds-nav-link\"><span>文风判型</span></a><a href=\"#\" class=\"ds-nav-link\"><span>本地档案</span></a><a href=\"#\" class=\"ds-nav-link\"><span>102 题库</span></a></nav></div><div class=\"ds-rail-foot\"><div class=\"ds-rail-divider\"></div><div class=\"ds-rail-k\">引擎1 示例</div><div class=\"ds-rail-v\">118ms</div></div></aside>",
+      "css": ".ds-rail { display: flex; flex-direction: column; justify-content: space-between; width: 138px; min-height: 360px; padding: 24px 16px; border-right: 1px solid var(--rule, #d8dadd); background: var(--paper, #f7f7f7); color: var(--ink, #0a0b0a); font-family: var(--font-body, 'Noto Sans SC', sans-serif); } .ds-brand { display: flex; align-items: baseline; gap: 4px; color: var(--ink, #0a0b0a); text-decoration: none; } .ds-brand-cn { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; } .ds-brand-lp { font-family: var(--font-condensed, 'Barlow Condensed', sans-serif); font-size: 24px; font-weight: 700; } .ds-brand-rule { height: 2px; margin-top: 10px; background: var(--ink, #0a0b0a); } .ds-nav { display: flex; flex-direction: column; gap: 14px; margin-top: 28px; } .ds-nav-link { display: flex; align-items: center; justify-content: space-between; font-size: 13.5px; font-weight: 500; color: var(--slate, #404040); text-decoration: none; transition: color 150ms ease; } .ds-nav-link:hover { color: var(--ink, #0a0b0a); } .ds-nav-link:focus-visible { outline: 1.5px solid var(--ink, #0a0b0a); outline-offset: 2px; } .ds-nav-active { font-weight: 700; color: var(--ink, #0a0b0a); } .ds-nav-dot { width: 5px; height: 5px; border-radius: 9999px; background: var(--ink, #0a0b0a); } .ds-rail-divider { height: 1px; margin-bottom: 14px; background: var(--rule, #d8dadd); } .ds-rail-k { font-size: 11px; color: var(--rain, #595b5e); } .ds-rail-v { margin-top: 2px; font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }"
+    },
+    {
+      "name": "Dual-Engine Spectrum & LOSO Attribution",
+      "kind": "custom",
+      "refersTo": "spectrum-axis",
+      "description": "Signature interpretability pair combining a dual-marker 4-axis spectrum bar (hollow E1 vs filled E2) with solid/dashed sentence attribution highlights.",
+      "html": "<div class=\"ds-spectrum-box\"><div class=\"ds-axis-row\"><div class=\"ds-axis-labels\"><span class=\"ds-axis-muted\">S 实感 22%</span><span class=\"ds-axis-dom\">78% N 直觉</span></div><div class=\"ds-axis-track\"><div class=\"ds-axis-mid\"></div><div class=\"ds-axis-fill\" style=\"left:50%;width:28%\"></div><div class=\"ds-axis-e1\" style=\"left:74%\" title=\"引擎1 文风 74%\"></div><div class=\"ds-axis-e2\" style=\"left:82%\" title=\"引擎2 语义 82%\"></div></div></div><p class=\"ds-loso-prose\"><button type=\"button\" class=\"ds-loso-pos\">我习惯先检查大家讨论的前提是不是同一个概念。</button> <button type=\"button\" class=\"ds-loso-neg\">不过太纠结底层逻辑有时也会错过当下最简单的解法。</button></p></div>",
+      "css": ".ds-spectrum-box { max-width: 440px; padding: 18px; border: 1px solid var(--rule, #d8dadd); border-radius: 6px; background: rgba(255, 255, 255, 0.8); font-family: var(--font-body, 'Noto Sans SC', sans-serif); } .ds-axis-labels { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; } .ds-axis-dom { color: var(--ink, #0a0b0a); } .ds-axis-muted { color: var(--rain, #595b5e); } .ds-axis-track { position: relative; height: 8px; border-radius: 9999px; background: #e2e3e6; } .ds-axis-mid { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--rule-strong, #9fa3a9); } .ds-axis-fill { position: absolute; top: 0; bottom: 0; border-radius: 9999px; background: var(--ink, #0a0b0a); } .ds-axis-e1 { position: absolute; top: 50%; width: 12px; height: 12px; border: 2px solid var(--ink, #0a0b0a); border-radius: 9999px; background: #ffffff; transform: translate(-50%, -50%); } .ds-axis-e2 { position: absolute; top: 50%; width: 10px; height: 10px; border-radius: 9999px; background: var(--ink, #0a0b0a); box-shadow: 0 0 0 2px #ffffff; transform: translate(-50%, -50%); } .ds-loso-prose { margin: 16px 0 0; font-size: 14px; line-height: 2; color: #1c1d1e; } .ds-loso-pos, .ds-loso-neg { display: inline; padding: 1px 3px; border: none; border-radius: 2px; font: inherit; color: inherit; cursor: pointer; transition: background-color 150ms ease; } .ds-loso-pos { background: rgba(10, 11, 10, 0.12); border-bottom: 2px solid var(--ink, #0a0b0a); } .ds-loso-neg { background: rgba(89, 91, 94, 0.14); border-bottom: 2px dashed var(--rain, #595b5e); } .ds-loso-pos:hover, .ds-loso-neg:hover { background: rgba(10, 11, 10, 0.18); } .ds-loso-pos:focus-visible, .ds-loso-neg:focus-visible { outline: 1.5px solid var(--ink, #0a0b0a); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Typography as Weather on Matte Paper",
+    "overview": "言棱 · LexiPrism treats written language as an atmospheric phenomenon unfolding across unbleached matte fiber paper. Rather than packaging personality analysis inside glowing dark-mode cards or pastel temperament badges, the entire interface speaks in pure archival ink, metallic silver display accents, high-contrast rain gray telemetry, and razor-thin architectural hairlines. Monumental Chinese typography anchors the field with physical weight, eroding along its right edge through alpha mask textures into a lower disintegration plume and live drifting glyph particles before condensing into crystalline cognitive readouts.\n\nThe visual system enforces a strict split between kinetic wonder and quiet editorial craft. Atmospheric motion—the interactive Canvas2D glyph storm with a deterministic frame-0 lower disintegration plume, CSS alpha-masked headline edge erosion, water-ripple reflection pool, confined CTA right-edge boundary dissolution, high-DPI Jungian ink-material raster swatches, and streaming character condensation—lives strictly in display and transition zones. Below the fold on the landing page, content settles onto flat matte paper partitioned by `1px` architectural hairlines (domain-labeled specification rows `引擎一 · 文风` / `引擎二 · 语义` / `本地 · 主权` and a zero-radius 16-type hairline matrix); inside dedicated workspace chambers (`/qa`, `/style`, `/result`, `/history`, `/bank`), translucent vellum sheets hold generous Chinese line heights and high-contrast monochrome polarity flips free from visual interference.\n\nThis system explicitly rejects the category defaults of dark-violet AI glow panels, decorative neon gradients, floating drop-shadow cards, uppercase tracked English eyebrow kickers, decorative index numerals, and Barnum-style playful confetti. Every hairline, bar, and ink weight earns its presence by carrying structural boundaries or verifiable psycholinguistic evidence.",
+    "keyCharacteristics": [
+      "Strictly achromatic ink-on-paper palette driven by contrast, weight, and hairline geometry rather than hue, with WCAG AA/AAA secondary telemetry (`#595b5e`, `6.46:1` on `#f7f7f7`) and metallic silver display (`#6d727c`).",
+      "Matte fiber paper ground (`paper-texture.png`) paired with multiply-blended monochrome raster plates, provenance-embedded high-DPI Jungian ink swatches (`swatch-ti/ne/ni/te.png`), and CSS alpha erosion masks (`erode-top.png`, `erode-bottom.png`) so organic ink artwork fuses seamlessly without rectangular edges.",
+      "Narrow left architectural index rail (`138px` in workspaces; `9.82%` in hero frame) separating brand monogram, navigation, and truthful sample/live Engine 1 telemetry from the open canvas.",
+      "Edge-to-edge `0px` matte-paper hairline architecture below the fold (domain-labeled spec table and 16-type matrix) paired with still, translucent vellum chambers inside interactive workspaces.",
+      "Kinetic glyph weather bounded to hero display edges (CSS alpha mask erosion + deterministic frame-0 lower-left ink plume), confined CTA right-edge upward drift, and SSE streaming condensation; writing and analysis prose remains completely still."
+    ],
+    "rules": [
+      {
+        "name": "The Zero-Chroma Ink Rule",
+        "body": "Do not introduce chromatic brand accents, rainbow MBTI temperament colors, or colored status badges; hierarchy and semantic polarity must be expressed exclusively through Storm Ink weight, Rain Gray (`#595b5e`) recession, Metallic Silver Display (`#6d727c`) tension, dashed-versus-solid strokes, and surface polarity flips.",
+        "section": "colors"
+      },
+      {
+        "name": "The Polarity Flip Rule",
+        "body": "Selected states—active filter pills, chosen MBTI atlas tiles, active answer-sheet items, and secondary CTA hovers—invert cleanly from Matte Fiber Paper with dark ink to solid Storm Ink (`#0a0b0a`) with Matte Fiber Paper (`#f7f7f7`) text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Telemetry Rule",
+        "body": "Every live numerical readout—Engine 1 latency (`118ms`), feature dimensions (`24维`), Top-1 confidence (`41.8%`), dual-engine consensus (`86%`), 4-axis percentages, character counters, and diverging LOSO deltas—must declare `tabular-nums` so streaming updates and hover states never jitter horizontally.",
+        "section": "typography"
+      },
+      {
+        "name": "The Calm-Prose Reading Rule",
+        "body": "Reserve vertical scaling (`scaleY(1.06)`), tight tracking (`-0.04em`), alpha erosion masks, and condensed Latin styling strictly for monumental headlines and four-letter codes; Chinese prose passages and writing textareas must keep neutral tracking (`0em`) and `1.75`+ line height.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hairline-Over-Shadow Rule",
+        "body": "Static cards, below-the-fold architectural matrices, navigation rails, telemetry panels, and split strips remain completely shadowless; use `1px solid #d8dadd` boundaries (escalating to `1px solid #0a0b0a` when selected or hovered) to define planes.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Multiply Plate Integration Rule",
+        "body": "Every atmospheric monochrome raster plate laid over paper must apply `mix-blend-mode: multiply` with luminance calibration (`brightness(1.045) contrast(1.09)`) so its white background dissolves invisibly into the tiled fiber paper.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do preserve the monochrome ink-on-paper polarity (`#f7f7f7` ground, `#0a0b0a` primary ink, `#595b5e` accessible Rain Gray telemetry, `#6d727c` Metallic Silver Display, `#d8dadd` `1px` hairlines) across every new route, modal, and data visualization per The Zero-Chroma Ink Rule.",
+      "Do apply `mix-blend-mode: multiply` with `brightness(1.045) contrast(1.09)` whenever placing monochrome ink or ripple raster plates over the tiled `paper-texture.png` surface, and use static provenance-embedded swatches/alpha masks rather than redundant runtime canvas fills.",
+      "Do apply `tabular-nums` to all percentages, latencies, character counters, and diverging LOSO deltas so live Engine 1 and SSE Engine 2 updates stay rock-steady.",
+      "Do confine button hover dissolution to the CTA's own right boundary (`cta-edge-dissolve-mask` + minimal upward speck drift) so interactive effects never cross into neighboring buttons or copy.",
+      "Do keep writing textareas, attribution reading passages, and long-form semantic narratives completely stationary, honoring `prefers-reduced-motion: reduce` across all animated canvas loops and CSS transitions while preserving static alpha-mask erosion and frame-0 plume geometry."
+    ],
+    "donts": [
+      "Don't introduce colored MBTI temperament palettes, violet/neon AI glows, gradient buttons, or decorative pastel badges; monochrome restraint is the brand's defining signature.",
+      "Don't add box shadows to resting cards, below-the-fold editorial rows, navigation rails, metric blocks, or hairline strips; reserve `shadow-2xl` strictly for floating drawers and modal dialogs.",
+      "Don't allow kinetic storm particles, hover glyph dissolution, or ripple animations to overlap body paragraphs, writing inputs, adjacent buttons, or sentence-attribution reading panes.",
+      "Don't place opaque white-backed raster artwork directly onto `#f7f7f7` fiber paper without multiply blending, which breaks the illusion of ink absorbed into paper.",
+      "Don't add uppercase tracked English eyebrow kickers or decorative `01 / 02 / 03` numerals above section headings, result portraits, or drawer titles; lead directly with clear Chinese headings and domain labels."
+    ]
+  }
+}

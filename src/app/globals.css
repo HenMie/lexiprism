@@ -1,0 +1,674 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Noto Sans SC";
+  src:
+    url("/fonts/noto-sans-sc-cjk.woff") format("woff"),
+    url("/fonts/noto-sans-sc-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/barlow-condensed-400-latin.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/fonts/barlow-condensed-700-latin.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --paper: #f7f7f7;
+  --paper-deep: #efefed;
+  --ink: #0a0b0a;
+  --slate: #404040;
+  --rain: #595b5e;
+  --silver: #bcbcbf;
+  --rule: #d8dadd;
+  --rule-strong: #9fa3a9;
+
+  --font-display: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-condensed: "Barlow Condensed", "Noto Sans SC", sans-serif;
+  --font-body: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  /* Unified desktop left-rail tokens shared across Homepage and AppShell (>= 1120px) */
+  --rail-w: clamp(118px, 9.82vw, 156px);
+  --rail-px: clamp(13px, 1.34vw, 20px);
+  --rail-pt: clamp(24px, 2.38vw, 36px);
+  --rail-brand-cn: clamp(21px, 1.92vw, 27px);
+  --rail-brand-en: clamp(23px, 2.15vw, 30px);
+  --rail-brand-gap: clamp(4px, 0.35vw, 6px);
+  --rail-rule-mt: clamp(6px, 0.55vw, 9px);
+  --rail-nav-top: clamp(86px, 7.59vw, 118px);
+  --rail-nav-fs: clamp(12.5px, 1.05vw, 15px);
+  --rail-nav-gap: clamp(12px, 1.3vw, 19px);
+
+  /* Measured comp regions (1344x756) */
+  --r-paper-texture-x: 88.17%;
+  --r-paper-texture-y: 3.97%;
+  --r-paper-texture-w: 10.42%;
+  --r-paper-texture-h: 21.16%;
+  --r-left-rail-x: 0%;
+  --r-left-rail-y: 0%;
+  --r-left-rail-w: 9.82%;
+  --r-left-rail-h: 79.37%;
+  --r-brand-mark-x: 1.34%;
+  --r-brand-mark-y: 4.23%;
+  --r-brand-mark-w: 6.85%;
+  --r-brand-mark-h: 6.35%;
+  --r-nav-links-x: 1.34%;
+  --r-nav-links-y: 13.49%;
+  --r-nav-links-w: 6.99%;
+  --r-nav-links-h: 18.25%;
+  --r-rail-latency-x: 1.34%;
+  --r-rail-latency-y: 50.53%;
+  --r-rail-latency-w: 6.99%;
+  --r-rail-latency-h: 8.2%;
+  --r-rail-attribution-x: 1.34%;
+  --r-rail-attribution-y: 60.05%;
+  --r-rail-attribution-w: 7.29%;
+  --r-rail-attribution-h: 8.47%;
+  --r-rail-utility-icons-x: 1.34%;
+  --r-rail-utility-icons-y: 70.11%;
+  --r-rail-utility-icons-w: 5.36%;
+  --r-rail-utility-icons-h: 4.23%;
+  --r-hero-display-top-x: 12.35%;
+  --r-hero-display-top-y: 5.03%;
+  --r-hero-display-top-w: 24.85%;
+  --r-hero-display-top-h: 26.98%;
+  --r-hero-display-bottom-x: 12.35%;
+  --r-hero-display-bottom-y: 32.28%;
+  --r-hero-display-bottom-w: 36.9%;
+  --r-hero-display-bottom-h: 25.93%;
+  --r-storm-particles-plate-x: 36.61%;
+  --r-storm-particles-plate-y: 0%;
+  --r-storm-particles-plate-w: 51.04%;
+  --r-storm-particles-plate-h: 60.05%;
+  --r-hero-subtitle-x: 12.35%;
+  --r-hero-subtitle-y: 60.05%;
+  --r-hero-subtitle-w: 22.62%;
+  --r-hero-subtitle-h: 6.61%;
+  --r-cta-qa-x: 12.35%;
+  --r-cta-qa-y: 68.52%;
+  --r-cta-qa-w: 12.8%;
+  --r-cta-qa-h: 5.82%;
+  --r-cta-style-x: 25.74%;
+  --r-cta-style-y: 68.52%;
+  --r-cta-style-w: 9.67%;
+  --r-cta-style-h: 5.82%;
+  --r-result-reflection-title-x: 60.12%;
+  --r-result-reflection-title-y: 59.79%;
+  --r-result-reflection-title-w: 36.76%;
+  --r-result-reflection-title-h: 7.41%;
+  --r-water-ripple-plate-x: 59.82%;
+  --r-water-ripple-plate-y: 67.46%;
+  --r-water-ripple-plate-w: 34.82%;
+  --r-water-ripple-plate-h: 8.73%;
+  --r-bottom-strip-bar-x: 0%;
+  --r-bottom-strip-bar-y: 79.37%;
+  --r-bottom-strip-bar-w: 100%;
+  --r-bottom-strip-bar-h: 20.63%;
+  --r-col1-title-x: 1.79%;
+  --r-col1-title-y: 81.75%;
+  --r-col1-title-w: 10.12%;
+  --r-col1-title-h: 3.7%;
+  --r-col1-chart-x: 1.64%;
+  --r-col1-chart-y: 86.24%;
+  --r-col1-chart-w: 22.02%;
+  --r-col1-chart-h: 11.64%;
+  --r-col2-title-x: 26.49%;
+  --r-col2-title-y: 81.75%;
+  --r-col2-title-w: 16.37%;
+  --r-col2-title-h: 3.7%;
+  --r-col2-wave-plate-x: 26.19%;
+  --r-col2-wave-plate-y: 86.24%;
+  --r-col2-wave-plate-w: 22.02%;
+  --r-col2-wave-plate-h: 8.2%;
+  --r-col2-pills-x: 26.34%;
+  --r-col2-pills-y: 94.71%;
+  --r-col2-pills-w: 21.73%;
+  --r-col2-pills-h: 3.44%;
+  --r-col3-title-x: 51.34%;
+  --r-col3-title-y: 81.75%;
+  --r-col3-title-w: 13.1%;
+  --r-col3-title-h: 3.7%;
+  --r-col3-metrics-x: 51.34%;
+  --r-col3-metrics-y: 86.77%;
+  --r-col3-metrics-w: 22.17%;
+  --r-col3-metrics-h: 10.85%;
+  --r-col4-title-x: 76.34%;
+  --r-col4-title-y: 81.75%;
+  --r-col4-title-w: 10.71%;
+  --r-col4-title-h: 3.7%;
+  --r-col4-body-x: 76.34%;
+  --r-col4-body-y: 86.51%;
+  --r-col4-body-w: 11.31%;
+  --r-col4-body-h: 8.99%;
+  --r-col4-grain-plate-x: 91.52%;
+  --r-col4-grain-plate-y: 85.71%;
+  --r-col4-grain-plate-w: 6.7%;
+  --r-col4-grain-plate-h: 11.9%;
+}
+
+html {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: url("/assets/plates/paper-texture.png");
+  background-repeat: repeat;
+  background-size: 420px 480px;
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+/* Custom hairline scrollbars & focus surfaces */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--paper);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c5c7cb;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--ink);
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* First-viewport comp frame (container-query proportional scaling for 1120..1920+) */
+.hero-comp-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1344 / 756;
+  container-type: inline-size;
+  overflow: hidden;
+  background-color: var(--paper);
+  background-image: url("/assets/plates/paper-texture.png");
+  background-repeat: repeat;
+  background-size: 31.25cqw 35.714cqw;
+}
+
+/* Signature button right-edge boundary dissolution (confined to CTA's own right edge — zero neighbor overlap) */
+.cta-edge-dissolve-mask {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 14%;
+  pointer-events: none;
+  border-radius: 0 0.46cqw 0.46cqw 0;
+  background: radial-gradient(
+      circle at 82% 28%,
+      rgba(247, 247, 247, 0.42) 1px,
+      transparent 1.5px
+    ),
+    radial-gradient(
+      circle at 90% 68%,
+      rgba(247, 247, 247, 0.45) 1px,
+      transparent 1.6px
+    ),
+    linear-gradient(to right, transparent 0%, rgba(247, 247, 247, 0.22) 100%);
+  opacity: 0;
+  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta-dissolve-btn:hover .cta-edge-dissolve-mask,
+.cta-dissolve-btn:focus-visible .cta-edge-dissolve-mask {
+  opacity: 1;
+}
+
+.cta-particle-glyph {
+  position: absolute;
+  font-size: 10px;
+  font-weight: 700;
+  color: #0a0b0a;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(0, 0) scale(0.75);
+  transition:
+    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cta-dissolve-btn:hover .cta-particle-glyph,
+.cta-dissolve-btn:focus-visible .cta-particle-glyph {
+  opacity: 0.72;
+  transform: translate(var(--dx), var(--dy)) scale(1);
+}
+
+/* Mobile & Tablet Responsive Architectural Flow (< 1120px) using the same single DOM */
+@media (max-width: 1119px) {
+  .hero-comp-frame {
+    aspect-ratio: auto;
+    min-height: 100svh;
+    overflow: visible;
+    padding: 0 20px 28px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px 10px;
+    align-items: center;
+    background-size: 360px 410px;
+  }
+
+  .hero-comp-frame > * {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    height: auto !important;
+    padding: 0 !important;
+    grid-column: 1 / -1;
+  }
+
+  .hero-comp-frame [data-region="paper-texture"],
+  .hero-comp-frame [data-region="left-rail"],
+  .hero-comp-frame [data-region="rail-latency"],
+  .hero-comp-frame [data-region="rail-attribution"],
+  .hero-comp-frame [data-region="bottom-strip-bar"] {
+    display: none !important;
+  }
+
+  /* Keep live Alphabet Storm canvas active on mobile/tablet over headline & reflection zone */
+  .hero-comp-frame > canvas {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 680px !important;
+    grid-column: auto !important;
+    pointer-events: none !important;
+    z-index: 17 !important;
+  }
+
+  /* Row 1: Brand mark on left + utility icons cleanly docked on right */
+  .hero-comp-frame [data-region="brand-mark"] {
+    grid-column: 1 / 2;
+    grid-row: 1;
+    padding-top: 16px !important;
+    padding-bottom: 0 !important;
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  .hero-comp-frame [data-region="brand-mark"] a span:first-child {
+    font-size: 22px !important;
+  }
+
+  .hero-comp-frame [data-region="brand-mark"] a span:last-child {
+    font-size: 24px !important;
+  }
+
+  .hero-comp-frame [data-region="brand-mark"] > div {
+    display: none !important;
+  }
+
+  .hero-comp-frame [data-region="rail-utility-icons"] {
+    grid-column: 2 / 3;
+    grid-row: 1;
+    justify-content: flex-end;
+    padding-top: 16px !important;
+    padding-bottom: 0 !important;
+    gap: 8px !important;
+  }
+
+  .hero-comp-frame [data-region="rail-utility-icons"] button {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 5px !important;
+  }
+
+  .hero-comp-frame [data-region="rail-utility-icons"] svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+
+  /* Row 2: Horizontal hairline nav strip (matches AppShell mobile/tablet bar) */
+  .hero-comp-frame [data-region="nav-links"] {
+    grid-row: 2;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: 8px 14px !important;
+    padding-top: 10px !important;
+    padding-bottom: 10px !important;
+    border-top: 1px solid #d8dadd;
+    border-bottom: 1px solid #d8dadd;
+  }
+
+  .hero-comp-frame [data-region="nav-links"] a {
+    font-size: 13px !important;
+    letter-spacing: 0 !important;
+  }
+
+  /* Row 3: Monumental display headline layered directly with rightward storm dispersion */
+  .hero-comp-frame h1 {
+    grid-row: 3;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 0 !important;
+    margin-top: 8px !important;
+    z-index: 15 !important;
+  }
+
+  .hero-comp-frame [data-region="hero-display-top"],
+  .hero-comp-frame [data-region="hero-display-bottom"] {
+    position: static !important;
+    display: inline-block !important;
+    width: fit-content !important;
+    height: auto !important;
+    font-size: clamp(62px, 20vw, 92px) !important;
+    line-height: 1.14 !important;
+    padding: 0.03em 0.04em 0.09em 0 !important;
+    transform: none !important;
+  }
+
+  .hero-comp-frame [data-region="hero-display-bottom"] {
+    margin-top: -0.08em !important;
+  }
+
+  .hero-comp-frame [data-region="storm-particles-plate"] {
+    grid-row: 3;
+    justify-self: end;
+    align-self: stretch;
+    width: 68% !important;
+    height: 100% !important;
+    min-height: 185px !important;
+    margin-right: -20px !important;
+    opacity: 0.9;
+    z-index: 5 !important;
+  }
+
+  .hero-comp-frame [data-region="hero-subtitle"] {
+    grid-row: 4;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+  }
+
+  .hero-comp-frame [data-region="cta-qa"] {
+    grid-row: 5;
+    width: 100% !important;
+  }
+
+  .hero-comp-frame [data-region="cta-qa"] a {
+    height: 46px !important;
+    border-radius: 6px !important;
+    font-size: 15px !important;
+  }
+
+  .hero-comp-frame [data-region="cta-style"] {
+    grid-row: 6;
+    width: 100% !important;
+  }
+
+  .hero-comp-frame [data-region="cta-style"] a {
+    height: 44px !important;
+    border-radius: 6px !important;
+    font-size: 14px !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] {
+    grid-row: 7;
+    margin-top: 10px !important;
+    flex-wrap: wrap !important;
+    white-space: normal !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(1) {
+    font-size: 32px !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(2),
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(3) {
+    font-size: 28px !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(4) {
+    font-size: 13px !important;
+    margin-left: 6px !important;
+  }
+
+  .hero-comp-frame [data-region="water-ripple-plate"] {
+    grid-row: 8;
+    width: 214px !important;
+    height: 34px !important;
+    margin-top: -10px !important;
+    margin-left: -14px !important;
+  }
+
+  .hero-comp-frame [data-region="col1-title"],
+  .hero-comp-frame [data-region="col2-title"],
+  .hero-comp-frame [data-region="col3-title"],
+  .hero-comp-frame [data-region="col4-title"] {
+    font-size: 14px !important;
+    margin-top: 8px !important;
+    padding-top: 14px !important;
+    border-top: 1px solid #d8dadd;
+  }
+
+  .hero-comp-frame [data-region="col1-title"] { grid-row: 9; }
+  .hero-comp-frame [data-region="col1-chart"] {
+    grid-row: 10;
+    height: 82px !important;
+  }
+  .hero-comp-frame [data-region="col1-chart"] > div:last-child {
+    font-size: 10px !important;
+    padding-top: 6px !important;
+  }
+
+  .hero-comp-frame [data-region="col2-title"] { grid-row: 11; }
+  .hero-comp-frame [data-region="col2-wave-plate"] {
+    grid-row: 12;
+    height: 60px !important;
+  }
+  .hero-comp-frame [data-region="col2-pills"] {
+    grid-row: 13;
+  }
+  .hero-comp-frame [data-region="col2-pills"] span {
+    font-size: 12px !important;
+    padding: 3px 12px !important;
+  }
+
+  .hero-comp-frame [data-region="col3-title"] { grid-row: 14; }
+  .hero-comp-frame [data-region="col3-metrics"] {
+    grid-row: 15;
+    gap: 12px !important;
+  }
+  .hero-comp-frame [data-region="col3-metrics"] span {
+    font-size: 13px !important;
+  }
+  .hero-comp-frame [data-region="col3-metrics"] img {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  .hero-comp-frame [data-region="col3-metrics"] div[style*="0.22cqw"] {
+    height: 4px !important;
+  }
+
+  .hero-comp-frame [data-region="col4-title"] { grid-row: 16; }
+  .hero-comp-frame [data-region="col4-body"] {
+    grid-row: 17;
+    font-size: 13px !important;
+  }
+  .hero-comp-frame [data-region="col4-grain-plate"] {
+    grid-row: 18;
+    width: 84px !important;
+    height: 84px !important;
+  }
+}
+
+/* Tablet / Narrow Desktop Architectural Refinement (640px – 1119px) */
+@media (min-width: 640px) and (max-width: 1119px) {
+  .hero-comp-frame {
+    padding: 0 36px 40px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 14px 28px;
+  }
+
+  .hero-comp-frame > canvas {
+    max-height: 760px !important;
+  }
+
+  .hero-comp-frame [data-region="rail-utility-icons"] {
+    justify-self: end;
+  }
+
+  .hero-comp-frame [data-region="nav-links"] {
+    gap: 10px 24px !important;
+  }
+
+  .hero-comp-frame [data-region="hero-display-top"],
+  .hero-comp-frame [data-region="hero-display-bottom"] {
+    font-size: clamp(78px, 11.5vw, 108px) !important;
+  }
+
+  .hero-comp-frame [data-region="storm-particles-plate"] {
+    width: 77% !important;
+    min-height: 230px !important;
+    margin-right: -36px !important;
+  }
+
+  .hero-comp-frame [data-region="hero-subtitle"] {
+    font-size: 15px !important;
+    max-width: 560px;
+  }
+
+  .hero-comp-frame [data-region="cta-qa"] {
+    grid-column: 1 / 2;
+    grid-row: 5;
+  }
+
+  .hero-comp-frame [data-region="cta-style"] {
+    grid-column: 2 / 3;
+    grid-row: 5;
+  }
+
+  .hero-comp-frame [data-region="cta-style"] a {
+    height: 46px !important;
+    font-size: 15px !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    margin-top: 12px !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(1) {
+    font-size: 40px !important;
+  }
+
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(2),
+  .hero-comp-frame [data-region="result-reflection-title"] span:nth-child(3) {
+    font-size: 34px !important;
+  }
+
+  .hero-comp-frame [data-region="water-ripple-plate"] {
+    grid-column: 1 / -1;
+    grid-row: 7;
+    width: 256px !important;
+    height: 40px !important;
+    margin-top: -14px !important;
+    margin-left: -14px !important;
+  }
+
+  /* Balanced 2x2 editorial preview grid */
+  .hero-comp-frame [data-region="col1-title"] {
+    grid-column: 1 / 2;
+    grid-row: 8;
+  }
+
+  .hero-comp-frame [data-region="col2-title"] {
+    grid-column: 2 / 3;
+    grid-row: 8;
+  }
+
+  .hero-comp-frame [data-region="col1-chart"] {
+    grid-column: 1 / 2;
+    grid-row: 9 / 11;
+    height: 98px !important;
+    align-self: end;
+  }
+
+  .hero-comp-frame [data-region="col2-wave-plate"] {
+    grid-column: 2 / 3;
+    grid-row: 9;
+    height: 64px !important;
+  }
+
+  .hero-comp-frame [data-region="col2-pills"] {
+    grid-column: 2 / 3;
+    grid-row: 10;
+  }
+
+  .hero-comp-frame [data-region="col3-title"] {
+    grid-column: 1 / 2;
+    grid-row: 11;
+  }
+
+  .hero-comp-frame [data-region="col4-title"] {
+    grid-column: 2 / 3;
+    grid-row: 11;
+  }
+
+  .hero-comp-frame [data-region="col3-metrics"] {
+    grid-column: 1 / 2;
+    grid-row: 12;
+    align-self: start;
+  }
+
+  .hero-comp-frame [data-region="col4-body"] {
+    grid-column: 2 / 3;
+    grid-row: 12;
+    align-self: start;
+    padding-right: 98px !important;
+    line-height: 1.75 !important;
+  }
+
+  .hero-comp-frame [data-region="col4-grain-plate"] {
+    grid-column: 2 / 3;
+    grid-row: 12;
+    justify-self: end;
+    align-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .cta-particle-glyph,
+  .cta-edge-dissolve-mask {
+    animation: none !important;
+    transition: none !important;
+  }
+}
