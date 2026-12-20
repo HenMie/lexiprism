@@ -18,24 +18,30 @@ import {
   Loader2,
   Eye,
   EyeOff,
+  Share2,
+  Check,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { BorderlineClarifierCard } from "@/components/BorderlineClarifierCard";
 import { FollowUpChatDrawer } from "@/components/FollowUpChatDrawer";
 import { ResultPosterCard } from "@/components/ResultPosterCard";
+import { SelfReportCalibrationCard } from "@/components/SelfReportCalibrationCard";
 import { StormCondensationOverlay } from "@/components/StormCondensationOverlay";
 import { createDemoReport } from "@/lib/demoReport";
+import { encodeSharePayload } from "@/lib/shareCodec";
 import {
   getReportById,
   loadLlmConfig,
   saveReport,
   seedDraftFromReport,
 } from "@/lib/storage";
-import { ALL_FUNCTIONS, FUNCTION_META, MBTI_PROFILES } from "@/data/mbtiProfiles";
+import { FUNCTION_META, MBTI_PROFILES } from "@/data/mbtiProfiles";
 import type {
   AnalysisMode,
   CognitiveFunction,
   FusedReport,
   MbtiCode,
+  PartialSemanticStream,
   SentenceAttribution,
   StylometricEngineResult,
 } from "@/types/aimbti";
@@ -107,6 +113,7 @@ function ResultWorkspaceInner() {
 
   const [report, setReport] = useState<FusedReport | null>(null);
   const [liveEngine1, setLiveEngine1] = useState<StylometricEngineResult | null>(null);
+  const [partialEngine2, setPartialEngine2] = useState<PartialSemanticStream | null>(null);
   const [streamStage, setStreamStage] = useState<string>("");
   const [streamChars, setStreamChars] = useState<number>(0);
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
@@ -119,6 +126,7 @@ function ResultWorkspaceInner() {
   const [showDanmu, setShowDanmu] = useState<boolean>(true);
   const [chatOpen, setChatOpen] = useState<boolean>(false);
   const [exportingPng, setExportingPng] = useState<boolean>(false);
+  const [copiedShareLink, setCopiedShareLink] = useState<boolean>(false);
   const [stormChars, setStormChars] = useState<string[]>([]);
 
   const posterRef = useRef<HTMLDivElement>(null);
@@ -234,8 +242,11 @@ function ResultWorkspaceInner() {
                 setActiveSentenceId(e1.perQuestion[0]?.attributions[0]?.id ?? null);
               } else if (ev === "delta") {
                 setStreamChars(Number(parsed.chars ?? 0));
+              } else if (ev === "partial") {
+                setPartialEngine2(parsed as PartialSemanticStream);
               } else if (ev === "complete") {
                 const finalReport = parsed as FusedReport;
+                setPartialEngine2(null);
                 setReport(finalReport);
                 setViewedMbti(finalReport.topMbti);
                 setActiveQIdx(0);
@@ -321,6 +332,49 @@ function ResultWorkspaceInner() {
     URL.revokeObjectURL(url);
   };
 
+  const handleCopyShareLink = async () => {
+    if (!report || typeof window === "undefined") return;
+    const token = encodeSharePayload(report);
+    const shareUrl = `${window.location.origin}/share#${token}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedShareLink(true);
+      setTimeout(() => setCopiedShareLink(false), 2200);
+    } catch {
+      window.prompt("复制下方无状态分享链接（可发给朋友合盘）：", shareUrl);
+    }
+  };
+
+  const primaryReportMbti = report?.topMbti ?? activeEngine1?.top3[0]?.mbti;
+  const isComparingOtherType = Boolean(primaryReportMbti && viewedMbti !== primaryReportMbti);
+  const diffAxesBetweenViewedAndPrimary = useMemo(() => {
+    if (!primaryReportMbti || viewedMbti === primaryReportMbti) return [];
+    const labels = ["I/E", "S/N", "F/T", "P/J"];
+    const diffs: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      if (viewedMbti[i] !== primaryReportMbti[i]) {
+        diffs.push(`${labels[i]}（${primaryReportMbti[i]} ↔ ${viewedMbti[i]}）`);
+      }
+    }
+    return diffs;
+  }, [viewedMbti, primaryReportMbti]);
+
+  const effectiveHeadline =
+    report?.engine2.headline || partialEngine2?.headline || activeProfile.oneLiner;
+  const effectiveDeepNarrative =
+    report?.engine2.deepNarrative || partialEngine2?.deepNarrative || activeProfile.summary;
+  const effectiveBlindSpot =
+    report?.engine2.blindSpotReflection || partialEngine2?.blindSpotReflection;
+  const effectiveEvidence =
+    report?.engine2.evidence && report.engine2.evidence.length > 0
+      ? report.engine2.evidence
+      : partialEngine2?.evidence && partialEngine2.evidence.length > 0
+        ? partialEngine2.evidence
+        : undefined;
+  const effectiveAxisReasoning =
+    report?.engine2.axisReasoning ?? partialEngine2?.axisReasoning;
+  const effectiveE2Axis = report?.engine2.axisScores ?? partialEngine2?.axisScores;
+
   const consciousStack = activeProfile.stack;
   const shadowMap: Record<CognitiveFunction, CognitiveFunction> = {
     Ti: "Te",
@@ -369,6 +423,24 @@ function ResultWorkspaceInner() {
             </button>
             <button
               type="button"
+              onClick={() => void handleCopyShareLink()}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[#c5c7cb] bg-white/80 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-[#0a0b0a] hover:border-[#0a0b0a] cursor-pointer"
+              title="复制无状态分享链接，朋友打开即可与你双人合盘"
+            >
+              {copiedShareLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 shrink-0" />
+                  已复制合盘链接
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5 shrink-0" />
+                  分享 / 合盘
+                </>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => void handleExportPng()}
               disabled={exportingPng}
               className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[#c5c7cb] bg-white/80 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-[#0a0b0a] hover:border-[#0a0b0a] disabled:opacity-50 cursor-pointer"
@@ -397,9 +469,15 @@ function ResultWorkspaceInner() {
               <Loader2 className="h-4 w-4 animate-spin text-[#0a0b0a]" />
               <span className="text-sm font-bold">{streamStage || "正在细读你的文字…"}</span>
             </div>
-            <div className="text-xs font-semibold text-[#595b5e]">
+            <div className="text-xs font-semibold text-[#595b5e] tabular-nums">
               {liveEngine1 ? "文风分析已就绪" : "正在阅读你的作答"}
-              {streamChars > 0 ? " · 正在撰写深度解读…" : ""}
+              {partialEngine2?.deepNarrative
+                ? " · 深度解读实时生成中…"
+                : partialEngine2?.evidence?.length
+                  ? ` · 已核验 ${partialEngine2.evidence.length} 条原话线索…`
+                  : streamChars > 0
+                    ? ` · 正在推演（${streamChars} 字）…`
+                    : ""}
             </div>
           </div>
 
@@ -530,8 +608,30 @@ function ResultWorkspaceInner() {
                 ) : null}
 
                 <p className="mt-3 mb-0 border-l-2 border-[#0a0b0a] pl-3.5 text-sm font-bold leading-relaxed text-[#0a0b0a]">
-                  「{report?.engine2.headline || activeProfile.oneLiner}」
+                  「{effectiveHeadline}」
+                  {isStreaming && partialEngine2?.headline && !report && (
+                    <span className="ml-1 inline-block h-3 w-1 animate-pulse bg-[#0a0b0a] align-middle" />
+                  )}
                 </p>
+
+                {/* Explicit Top-2/Top-3 Preview Context Banner */}
+                {isComparingOtherType && primaryReportMbti && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded border border-[#0a0b0a] bg-[#f7f7f7] px-3 py-2 text-[11px] text-[#1c1d1e]">
+                    <span>
+                      正在预览近似候选 <strong className="text-[#0a0b0a]">{viewedMbti}</strong>
+                      （与主结果 <strong>{primaryReportMbti}</strong> 相差{" "}
+                      {diffAxesBetweenViewedAndPrimary.join("、")}）；下方深度解读与原话线索仍对应主结果{" "}
+                      <strong>{primaryReportMbti}</strong>。
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setViewedMbti(primaryReportMbti)}
+                      className="shrink-0 rounded bg-[#0a0b0a] px-2.5 py-1 text-[10px] font-semibold text-[#f7f7f7] hover:bg-[#242628] cursor-pointer"
+                    >
+                      返回主结果 {primaryReportMbti}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Top-3 Gradient Switcher */}
@@ -617,8 +717,23 @@ function ResultWorkspaceInner() {
                       {report.engine2.primaryMbti ? `思路 ${report.engine2.primaryMbti}` : "仅前端分析"}
                     </div>
                     {report.fusionWeights && report.engine2.status === "ready" && (
-                      <div className="mt-0.5 text-[10px] text-[#595b5e] tabular-nums">
-                        动态权重：{report.engine1.vectorEnhanced ? "向量" : "文风"}{" "}
+                      <div
+                        className="mt-0.5 text-[10px] text-[#595b5e] tabular-nums"
+                        title={
+                          report.axisFusionWeights
+                            ? `分轴权重（引擎1）：I/E ${Math.round(
+                                report.axisFusionWeights.ie.engine1 * 100
+                              )}% · S/N ${Math.round(
+                                report.axisFusionWeights.ns.engine1 * 100
+                              )}% · F/T ${Math.round(
+                                report.axisFusionWeights.tf.engine1 * 100
+                              )}% · P/J ${Math.round(
+                                report.axisFusionWeights.pj.engine1 * 100
+                              )}%`
+                            : undefined
+                        }
+                      >
+                        分轴校准权重：{report.engine1.vectorEnhanced ? "向量" : "文风"}{" "}
                         {Math.round(report.fusionWeights.engine1 * 100)}% · 深度解读{" "}
                         {Math.round(report.fusionWeights.engine2 * 100)}%
                       </div>
@@ -642,6 +757,21 @@ function ResultWorkspaceInner() {
             )}
           </section>
 
+          {/* 1.5 Adaptive Borderline-Axis Clarifier (CAT) */}
+          {report && (
+            <BorderlineClarifierCard
+              report={report}
+              onCalibrated={(updated) => {
+                setReport(updated);
+                setViewedMbti(updated.topMbti);
+                setActiveQIdx(0);
+                setActiveSentenceId(
+                  updated.engine1.perQuestion[0]?.attributions[0]?.id ?? null
+                );
+              }}
+            />
+          )}
+
           {/* 2. 4-Axis Continuous Spectrum (Engine 1 vs Engine 2 vs Fused) + Deep Narrative */}
           <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-5 border border-[#d8dadd] bg-white/80 rounded-md p-6">
@@ -652,7 +782,7 @@ function ResultWorkspaceInner() {
                     <span className="h-2 w-2 rounded-full border border-[#0a0b0a] bg-white" />
                     {activeEngine1.vectorEnhanced ? "向量直觉" : "文风直觉"}
                   </span>
-                  {report?.engine2.axisScores && (
+                  {effectiveE2Axis && (
                     <span className="inline-flex items-center gap-1">
                       <span className="h-2 w-2 rounded-full bg-[#0a0b0a]" />
                       深度解读
@@ -672,7 +802,7 @@ function ResultWorkspaceInner() {
                 ).map((ax) => {
                   const fusedVal = (report?.fusedAxis ?? activeEngine1.axisScores)[ax.key];
                   const e1Val = activeEngine1.axisScores[ax.key];
-                  const e2Val = report?.engine2.axisScores?.[ax.key];
+                  const e2Val = effectiveE2Axis?.[ax.key];
                   const pct = Math.round(((fusedVal + 1) / 2) * 100);
                   const e1Pct = Math.round(((e1Val + 1) / 2) * 100);
                   const e2Pct = e2Val !== undefined ? Math.round(((e2Val + 1) / 2) * 100) : null;
@@ -720,9 +850,9 @@ function ResultWorkspaceInner() {
                           />
                         )}
                       </div>
-                      {report?.engine2.axisReasoning?.[ax.key] && (
+                      {effectiveAxisReasoning?.[ax.key] && (
                         <p className="mt-1.5 mb-0 text-[11px] leading-relaxed text-[#595b5e]">
-                          {report.engine2.axisReasoning[ax.key]}
+                          {effectiveAxisReasoning[ax.key]}
                         </p>
                       )}
                     </div>
@@ -799,10 +929,18 @@ function ResultWorkspaceInner() {
                     <Sparkles className="h-4 w-4" />
                     性格解读与盲点提醒
                   </h2>
+                  {isStreaming && partialEngine2 && !report && (
+                    <span className="text-[11px] font-semibold text-[#595b5e]">
+                      实时流式生成中…
+                    </span>
+                  )}
                 </div>
 
                 <p className="m-0 text-sm leading-7 text-[#1c1d1e]">
-                  {report?.engine2.deepNarrative || activeProfile.summary}
+                  {effectiveDeepNarrative}
+                  {isStreaming && partialEngine2?.deepNarrative && !report && (
+                    <span className="ml-1 inline-block h-3.5 w-1.5 animate-pulse bg-[#0a0b0a] align-middle" />
+                  )}
                 </p>
 
                 <div className="rounded border border-[#d8dadd] bg-[#f7f7f7] p-4">
@@ -814,13 +952,13 @@ function ResultWorkspaceInner() {
                   </p>
                 </div>
 
-                {report?.engine2.blindSpotReflection ? (
+                {effectiveBlindSpot ? (
                   <div className="rounded border border-[#d8dadd] bg-[#f7f7f7]/80 px-4 py-3">
                     <div className="text-xs font-bold text-[#0a0b0a]">
                       容易忽略的盲点
                     </div>
                     <p className="mt-1 mb-0 text-xs leading-6 text-[#404040]">
-                      {report.engine2.blindSpotReflection}
+                      {effectiveBlindSpot}
                     </p>
                   </div>
                 ) : (
@@ -845,14 +983,15 @@ function ResultWorkspaceInner() {
                 )}
               </div>
 
-              {/* Verbatim Quotes Evidence */}
-              {report?.engine2.evidence && report.engine2.evidence.length > 0 && (
+              {/* Verbatim Quotes Evidence (streams progressively during SSE!) */}
+              {effectiveEvidence && effectiveEvidence.length > 0 && (
                 <div className="mt-6 border-t border-[#e5e6e8] pt-4">
-                  <div className="mb-2.5 text-[11px] font-bold text-[#595b5e]">
-                    从你的原话中看到的线索
+                  <div className="mb-2.5 flex items-center justify-between text-[11px] font-bold text-[#595b5e]">
+                    <span>从你的原话中看到的线索</span>
+                    <span className="font-normal">已核验原文 {effectiveEvidence.length} 条</span>
                   </div>
                   <div className="space-y-2">
-                    {report.engine2.evidence.map((ev, i) => (
+                    {effectiveEvidence.map((ev, i) => (
                       <div
                         key={i}
                         className="rounded border border-[#e5e6e8] bg-[#fcfcfb] p-3 text-xs"
@@ -1166,6 +1305,14 @@ function ResultWorkspaceInner() {
               </div>
             )}
           </section>
+
+          {/* 6. Self-Report Tri-Way Calibration Mirror */}
+          {report && (
+            <SelfReportCalibrationCard
+              report={report}
+              onUpdate={(updated) => setReport(updated)}
+            />
+          )}
 
           {/* Honest Anti-Barnum Framing */}
           <div className="flex items-start gap-2.5 rounded border border-[#d8dadd] bg-[#f7f7f7] px-4 py-3 text-[11px] leading-relaxed text-[#595b5e]">

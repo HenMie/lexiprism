@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Activity, SquareFunction } from "lucide-react";
 import { AlphabetStormCanvas } from "./AlphabetStormCanvas";
 import { ApiSettingsDrawer } from "./ApiSettingsDrawer";
+import { QUESTION_BANK } from "@/data/questions";
 
 const SAMPLE_ATTRIBUTION_BARS = [
   { h: 52, tone: "#595b5e" },
@@ -252,7 +253,7 @@ export function HeroStage() {
               letterSpacing: "-0.02em",
             }}
           >
-            精选 102 题
+            精选 {QUESTION_BANK.length} 题
           </Link>
         </nav>
 
@@ -280,7 +281,7 @@ export function HeroStage() {
               lineHeight: 1.2,
             }}
           >
-            精选哲学题
+            精选情景思辨题
           </span>
           <span
             className="tabular-nums"
@@ -292,7 +293,7 @@ export function HeroStage() {
               letterSpacing: "-0.02em",
             }}
           >
-            102 题
+            {QUESTION_BANK.length} 题
           </span>
         </div>
 

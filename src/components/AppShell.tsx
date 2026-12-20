@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Activity, SquareFunction } from "lucide-react";
 import { ApiSettingsDrawer } from "./ApiSettingsDrawer";
+import { QUESTION_BANK } from "@/data/questions";
 import { loadLlmConfig, listReports } from "@/lib/storage";
 import type { LlmClientConfig } from "@/types/aimbti";
 
@@ -13,7 +14,7 @@ const NAV_ITEMS = [
   { href: "/qa", label: "哲学简答" },
   { href: "/style", label: "文字速测" },
   { href: "/history", label: "历史记录" },
-  { href: "/bank", label: "精选 102 题" },
+  { href: "/bank", label: `精选 ${QUESTION_BANK.length} 题` },
 ];
 
 interface AppShellProps {

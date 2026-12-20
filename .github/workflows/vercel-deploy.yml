@@ -39,6 +39,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Run unit & psychometric regression tests
+        run: npm test
+
       - name: Run Next.js production build
         run: npm run build
 

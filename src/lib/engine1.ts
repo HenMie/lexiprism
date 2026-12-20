@@ -1136,18 +1136,52 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
   const normWeights = rawWeights.map((w) => w / totalWeight);
 
   const fullCorpus = validEntries.map((e) => e.answer.trim()).join("\n");
-  const allQuestionTexts = validEntries.map((e) => e.questionText).join("\n");
-  const corpusScore = scoreSingleText(fullCorpus, { questionText: allQuestionTexts });
-  // Aggregate echo-aware ruleHits & totalLexicalHits cleanly from per-question scans
+  // Compute holistic structural/MATTR/emotional metrics without cross-question prompt concatenation
+  const corpusScore = scoreSingleText(fullCorpus);
+  // Aggregate strictly per-question echo-masked lexical hits & signed evidence (prevents Q1 prompt masking Q8 spontaneous words)
   const aggRuleHits: Record<string, number> = {};
+  const aggRuleSigned: Record<string, number> = {};
   let aggTotalLexicalHits = 0;
-  for (const rule of LEXICON_RULES) aggRuleHits[rule.key] = 0;
+  for (const rule of LEXICON_RULES) {
+    aggRuleHits[rule.key] = 0;
+    aggRuleSigned[rule.key] = 0;
+  }
   for (const { raw } of scored) {
     aggTotalLexicalHits += raw.totalLexicalHits;
     for (const rule of LEXICON_RULES) {
       aggRuleHits[rule.key] += raw.ruleHits[rule.key] ?? 0;
+      aggRuleSigned[rule.key] += raw.ruleSignedEvidence[rule.key] ?? 0;
     }
   }
+
+  // Reconstruct echo-clean holistic corpus axis using per-question echo-masked evidence + corpus structural cues
+  const corpusNormBase = corpusScore.structural.normBase;
+  const corpusAccum: AxisScores = { ie: 0, ns: 0, tf: 0, pj: 0 };
+  for (const rule of LEXICON_RULES) {
+    const signed = aggRuleSigned[rule.key];
+    if (signed !== 0) {
+      const mag = Math.log1p(Math.abs(signed)) / corpusNormBase;
+      corpusAccum[rule.axis] += Math.sign(signed) * mag * rule.weight * rule.sign;
+    }
+  }
+  const corpusListMarkers = (
+    fullCorpus.match(/第一|第二|第三|一[、.]|二[、.]|三[、.]|(?:^|\s)[1-3][.、)]/gm) || []
+  ).length;
+  corpusAccum.ie += clamp(corpusScore.structural.exclaimRatio * 0.24, 0, 0.28);
+  corpusAccum.tf +=
+    clamp(corpusScore.structural.contrastRatio * 0.16, 0, 0.22) -
+    clamp(corpusScore.structural.exclaimRatio * 0.14, 0, 0.18);
+  corpusAccum.pj +=
+    clamp((corpusListMarkers * 0.24) / corpusNormBase, 0, 0.32) -
+    clamp(corpusScore.structural.questionRatio * 0.22, 0, 0.26) -
+    clamp(corpusScore.structural.contrastRatio * 0.08, 0, 0.12);
+
+  const cleanCorpusAxis: AxisScores = {
+    ie: clamp(Math.tanh(corpusAccum.ie * 0.85), -0.92, 0.92),
+    ns: clamp(Math.tanh(corpusAccum.ns * 0.85), -0.92, 0.92),
+    tf: clamp(Math.tanh(corpusAccum.tf * 0.85), -0.92, 0.92),
+    pj: clamp(Math.tanh(corpusAccum.pj * 0.85), -0.92, 0.92),
+  };
 
   const weightedAxis: AxisScores = { ie: 0, ns: 0, tf: 0, pj: 0 };
   let weightedEmo = 0;
@@ -1161,10 +1195,10 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
   });
 
   const fusedAxis: AxisScores = {
-    ie: clamp(weightedAxis.ie * 0.65 + corpusScore.axis.ie * 0.35, -0.94, 0.94),
-    ns: clamp(weightedAxis.ns * 0.65 + corpusScore.axis.ns * 0.35, -0.94, 0.94),
-    tf: clamp(weightedAxis.tf * 0.65 + corpusScore.axis.tf * 0.35, -0.94, 0.94),
-    pj: clamp(weightedAxis.pj * 0.65 + corpusScore.axis.pj * 0.35, -0.94, 0.94),
+    ie: clamp(weightedAxis.ie * 0.65 + cleanCorpusAxis.ie * 0.35, -0.94, 0.94),
+    ns: clamp(weightedAxis.ns * 0.65 + cleanCorpusAxis.ns * 0.35, -0.94, 0.94),
+    tf: clamp(weightedAxis.tf * 0.65 + cleanCorpusAxis.tf * 0.35, -0.94, 0.94),
+    pj: clamp(weightedAxis.pj * 0.65 + cleanCorpusAxis.pj * 0.35, -0.94, 0.94),
   };
 
   const maxAxisMag = Math.max(
@@ -1208,6 +1242,7 @@ export function runStylometricEngine(entries: AnalyzeEntryInput[]): StylometricE
     topProbability: raw.probabilities[0].probability,
     probabilities: raw.probabilities,
     axisScores: raw.axis,
+    lexicalHitCount: raw.totalLexicalHits,
     attributions: computeSentenceAttributions(
       entry.answer,
       raw,
@@ -1294,6 +1329,7 @@ export function fuseDualEngines(
   consensusScore: number;
   divergenceNote: string;
   fusionWeights: { engine1: number; engine2: number };
+  axisFusionWeights: Record<keyof AxisScores, { engine1: number; engine2: number }>;
   sufficiency: SignalSufficiency;
   emotionalSensitivity: EmotionalSensitivitySnapshot;
   signalWeak: boolean;
@@ -1323,6 +1359,12 @@ export function fuseDualEngines(
         ? "当前文本的字面偏好信号较均衡；补充更多日常决策细节或在「AI 深度解读设置」开启深度语义分析后，可获得更清晰的判断。"
         : "当前展示即时文风分析结果；在左下角「AI 深度解读设置」开启 AI 服务后，可解锁独立双盲的深层语义互验与表里对照。",
       fusionWeights: { engine1: 1, engine2: 0 },
+      axisFusionWeights: {
+        ie: { engine1: 1, engine2: 0 },
+        ns: { engine1: 1, engine2: 0 },
+        tf: { engine1: 1, engine2: 0 },
+        pj: { engine1: 1, engine2: 0 },
+      },
       sufficiency: defaultSufficiency,
       emotionalSensitivity: defaultEmotion,
       signalWeak: Boolean(engine1.signalWeak),
@@ -1330,29 +1372,79 @@ export function fuseDualEngines(
     };
   }
 
-  // Adaptive Engine 1 gating:
-  // - Pure lexical Engine 1 stays in [0.08, 0.34]
-  // - Qwen3-Embedding-8B vector-enhanced Engine 1 (validated 82-98% axis acc on 10-Q OOF) earns [0.24, 0.44]
-  const lenFactor = clamp(Math.log1p(engine1.totalChars) / Math.log1p(360), 0.45, 1.12);
+  // Per-axis reliability-calibrated gating:
+  // Calibrated to real-human Essays held-out AUC (NS strongest, IE/TF moderate, PJ noisiest on linear probe)
+  // so Engine 1 serves as an honest calibrated prior & style mirror without overriding frontier LLM reasoning on noisy axes.
+  const lenFactor = clamp(Math.log1p(engine1.totalChars) / Math.log1p(360), 0.48, 1.08);
   const hits = engine1.lexicalHitCount ?? 0;
-  let w1: number;
+
+  const axisFusionWeights = {} as Record<keyof AxisScores, { engine1: number; engine2: number }>;
   if (engine1.vectorEnhanced) {
-    const qFactor = clamp(Math.log1p(engine1.perQuestion.length) / Math.log1p(8), 0.72, 1.15);
+    const qFactor = clamp(Math.log1p(engine1.perQuestion.length) / Math.log1p(8), 0.72, 1.1);
     const weakDamp = engine1.signalWeak ? 0.65 : 1.0;
-    w1 = Number(clamp(0.36 * lenFactor * qFactor * weakDamp, 0.22, 0.44).toFixed(3));
+    const perAxisCap: Record<keyof AxisScores, { base: number; min: number; max: number }> = {
+      ns: { base: 0.28, min: 0.14, max: 0.32 },
+      tf: { base: 0.22, min: 0.11, max: 0.26 },
+      ie: { base: 0.20, min: 0.10, max: 0.24 },
+      pj: { base: 0.12, min: 0.06, max: 0.15 },
+    };
+    for (const k of ["ie", "ns", "tf", "pj"] as const) {
+      const spec = perAxisCap[k];
+      const e1w = Number(clamp(spec.base * lenFactor * qFactor * weakDamp, spec.min, spec.max).toFixed(3));
+      axisFusionWeights[k] = { engine1: e1w, engine2: Number((1 - e1w).toFixed(3)) };
+    }
   } else {
     const hitFactor = engine1.signalWeak
       ? 0.35
-      : clamp(Math.log1p(hits) / Math.log1p(12), 0.35, 1.1);
-    w1 = Number(clamp(0.28 * lenFactor * hitFactor, 0.08, 0.34).toFixed(3));
+      : clamp(Math.log1p(hits) / Math.log1p(12), 0.35, 1.05);
+    const perAxisLexBase: Record<keyof AxisScores, number> = {
+      ns: 0.24,
+      tf: 0.24,
+      ie: 0.21,
+      pj: 0.18,
+    };
+    for (const k of ["ie", "ns", "tf", "pj"] as const) {
+      const e1w = Number(clamp(perAxisLexBase[k] * lenFactor * hitFactor, 0.07, 0.28).toFixed(3));
+      axisFusionWeights[k] = { engine1: e1w, engine2: Number((1 - e1w).toFixed(3)) };
+    }
   }
+
+  const w1 = Number(
+    (
+      (axisFusionWeights.ie.engine1 +
+        axisFusionWeights.ns.engine1 +
+        axisFusionWeights.tf.engine1 +
+        axisFusionWeights.pj.engine1) /
+      4
+    ).toFixed(3)
+  );
   const w2 = Number((1 - w1).toFixed(3));
 
   const fusedAxis: AxisScores = {
-    ie: clamp(engine1.axisScores.ie * w1 + semanticAxis.ie * w2, -0.95, 0.95),
-    ns: clamp(engine1.axisScores.ns * w1 + semanticAxis.ns * w2, -0.95, 0.95),
-    tf: clamp(engine1.axisScores.tf * w1 + semanticAxis.tf * w2, -0.95, 0.95),
-    pj: clamp(engine1.axisScores.pj * w1 + semanticAxis.pj * w2, -0.95, 0.95),
+    ie: clamp(
+      engine1.axisScores.ie * axisFusionWeights.ie.engine1 +
+        semanticAxis.ie * axisFusionWeights.ie.engine2,
+      -0.95,
+      0.95
+    ),
+    ns: clamp(
+      engine1.axisScores.ns * axisFusionWeights.ns.engine1 +
+        semanticAxis.ns * axisFusionWeights.ns.engine2,
+      -0.95,
+      0.95
+    ),
+    tf: clamp(
+      engine1.axisScores.tf * axisFusionWeights.tf.engine1 +
+        semanticAxis.tf * axisFusionWeights.tf.engine2,
+      -0.95,
+      0.95
+    ),
+    pj: clamp(
+      engine1.axisScores.pj * axisFusionWeights.pj.engine1 +
+        semanticAxis.pj * axisFusionWeights.pj.engine2,
+      -0.95,
+      0.95
+    ),
   };
 
   const maxFusedMag = Math.max(
@@ -1374,14 +1466,25 @@ export function fuseDualEngines(
           : 0.48;
   const fusedProbabilities = axisToProbabilities(fusedAxis, temp);
 
-  // Fuse Jungian 8-function scores with Bayesian stack coherence
+  // Structured Residual Jungian Fusion:
+  // Anchor on Bayesian canonical stack expectation of fusedAxis, then apply mean-centered bounded residuals
+  // from Engine 2 (±14) and Engine 1 (±4). Eliminates LLM global score inflation while preserving individual nuances.
   const stackBaseline = axisToJungianScores(fusedAxis, fusedProbabilities);
+  const e2Baseline = axisToJungianScores(semanticAxis, semanticProbs);
+  const e1Baseline = axisToJungianScores(engine1.axisScores, engine1.probabilities);
+  const e2MeanShift = semanticJungian
+    ? ALL_FUNCTIONS.reduce((acc, fn) => acc + ((semanticJungian[fn] ?? e2Baseline[fn]) - e2Baseline[fn]), 0) /
+      ALL_FUNCTIONS.length
+    : 0;
+
   const fusedJungian = {} as Record<CognitiveFunction, number>;
   for (const fn of ALL_FUNCTIONS) {
-    const v1 = engine1.jungianScores[fn] ?? stackBaseline[fn];
-    const v2 = semanticJungian?.[fn] ?? stackBaseline[fn];
-    // Blend Engine 2 independent cognitive reading (60%) + Engine 1 (15%) + coherent fused-axis stack prior (25%)
-    fusedJungian[fn] = Math.round(clamp(v2 * 0.6 + v1 * 0.15 + stackBaseline[fn] * 0.25, 12, 96));
+    const v1 = engine1.jungianScores[fn] ?? e1Baseline[fn];
+    const v2Raw = semanticJungian?.[fn] ?? e2Baseline[fn];
+    const v2Centered = v2Raw - e2MeanShift;
+    const e2Residual = clamp((v2Centered - e2Baseline[fn]) * 0.65, -14, 14);
+    const e1Residual = clamp((v1 - e1Baseline[fn]) * 0.25, -4, 4);
+    fusedJungian[fn] = Math.round(clamp(stackBaseline[fn] + e2Residual + e1Residual, 12, 96));
   }
 
   const borderlineAxes = (["ie", "ns", "tf", "pj"] as Array<keyof AxisScores>).filter(
@@ -1472,6 +1575,7 @@ export function fuseDualEngines(
     consensusScore,
     divergenceNote,
     fusionWeights: { engine1: w1, engine2: w2 },
+    axisFusionWeights,
     sufficiency: defaultSufficiency,
     emotionalSensitivity,
     signalWeak,

@@ -1,4 +1,11 @@
 import { NextRequest } from "next/server";
+import {
+  buildSafeChatSystemPrompt,
+  fetchUpstreamWithGuard,
+  sanitizeChatMessages,
+  validateByokBaseUrl,
+  type StructuredChatReportContext,
+} from "@/lib/apiSecurity";
 import { consumeHostedLlmQuota } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
@@ -10,7 +17,9 @@ interface ChatMessage {
 }
 
 interface ChatRequestBody {
-  reportSummary: string;
+  reportContext?: StructuredChatReportContext;
+  /** Legacy fallback; strictly constrained & isolated inside <report_data> */
+  reportSummary?: string;
   messages: ChatMessage[];
   llm?: {
     useCustomKey?: boolean;
@@ -25,18 +34,40 @@ export async function POST(req: NextRequest) {
   try {
     body = (await req.json()) as ChatRequestBody;
   } catch {
-    return new Response(JSON.stringify({ error: "无效请求" }), { status: 400 });
+    return new Response(JSON.stringify({ error: "无效请求" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const safeMessages = sanitizeChatMessages(body.messages);
+  if (safeMessages.length === 0) {
+    return new Response(JSON.stringify({ error: "请输入有效的追问内容。" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   const usingByok = Boolean(body.llm?.useCustomKey && body.llm?.apiKey?.trim());
   const apiKey = usingByok
     ? body.llm!.apiKey!.trim()
     : (process.env.LLM_API_KEY ?? "").trim();
-  const apiBase = (
-    usingByok && body.llm?.apiBase?.trim()
-      ? body.llm.apiBase.trim()
-      : process.env.LLM_API_BASE?.trim() || "https://api.openai.com/v1"
+
+  let apiBase = (
+    process.env.LLM_API_BASE?.trim() || "https://api.openai.com/v1"
   ).replace(/\/+$/, "");
+
+  if (usingByok && body.llm?.apiBase?.trim()) {
+    const checked = await validateByokBaseUrl(body.llm.apiBase);
+    if (!checked.ok || !checked.normalizedUrl) {
+      return new Response(
+        JSON.stringify({ error: checked.error ?? "自定义 API Base URL 安全校验未通过。" }),
+        { status: 400, headers: { "Content-Type": "application/json" } }
+      );
+    }
+    apiBase = checked.normalizedUrl;
+  }
+
   const model =
     (usingByok && body.llm?.model?.trim()
       ? body.llm.model.trim()
@@ -71,30 +102,33 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const systemPrompt = [
-    "你是「言棱 LexiPrism」的性格解读与荣格八维对话顾问。",
-    "用户刚完成了一次基于文字表达的 MBTI 性格解析。请结合下方的报告内容与作答原文回答用户的追问（如为什么某句话体现某种思考习惯、表达风格和内心想法为何有反差、日常可以注意哪些盲点等）。",
-    "回答要求：像一位敏锐、温和、克制的心理专栏作者直接与读者交谈，紧扣用户原句，不说空洞恭维话，也不使用「引擎1/引擎2/留一法/信息熵/算法」等生硬技术词；长度控制在 120-260 字。",
-    "\n--- 当前性格报告参考 ---\n",
-    body.reportSummary.slice(0, 4000),
-  ].join("\n");
+  const systemPrompt = buildSafeChatSystemPrompt(body.reportContext, body.reportSummary);
 
-  const upstream = await fetch(`${apiBase}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      temperature: 0.65,
-      stream: true,
-      messages: [
-        { role: "system", content: systemPrompt },
-        ...(body.messages ?? []).slice(-10),
-      ],
-    }),
-  });
+  let upstream: Response;
+  try {
+    upstream = await fetchUpstreamWithGuard(
+      `${apiBase}/chat/completions`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.65,
+          stream: true,
+          messages: [{ role: "system", content: systemPrompt }, ...safeMessages],
+        }),
+      },
+      { timeoutMs: 35000, isByok: usingByok }
+    );
+  } catch {
+    return new Response(
+      JSON.stringify({ error: "AI 回复连接超时或网络不稳定，请稍后重试。" }),
+      { status: 504, headers: { "Content-Type": "application/json" } }
+    );
+  }
 
   if (!upstream.ok || !upstream.body) {
     return new Response(
@@ -129,7 +163,7 @@ export async function POST(req: NextRequest) {
                 controller.enqueue(encoder.encode(`data: ${JSON.stringify({ delta })}\n\n`));
               }
             } catch {
-              // ignore
+              // ignore malformed SSE chunk
             }
           }
         }

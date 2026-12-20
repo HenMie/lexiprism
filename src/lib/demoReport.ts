@@ -134,9 +134,11 @@ export function createDemoReport(): FusedReport {
     consensusScore: fusion.consensusScore,
     divergenceNote: fusion.divergenceNote,
     fusionWeights: fusion.fusionWeights,
+    axisFusionWeights: fusion.axisFusionWeights,
     sufficiency: fusion.sufficiency,
     emotionalSensitivity: fusion.emotionalSensitivity,
     signalWeak: fusion.signalWeak,
+    borderlineAxes: fusion.borderlineAxes,
     engine1,
     engine2: DEMO_ENGINE2,
   };

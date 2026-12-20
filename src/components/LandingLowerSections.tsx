@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { runStylometricEngine } from "@/lib/engine1";
 import { ALL_MBTI_CODES, FUNCTION_META, MBTI_PROFILES } from "@/data/mbtiProfiles";
+import { QUESTION_BANK } from "@/data/questions";
 import type { Temperament } from "@/types/aimbti";
 
 const SANDBOX_PRESETS = [
@@ -331,7 +332,7 @@ export function LandingLowerSections() {
               href="/bank"
               className="inline-flex items-center gap-1.5 rounded border border-[#c5c7cb] px-4 py-2 text-xs font-semibold text-[#404040] no-underline hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors"
             >
-              浏览 102 道哲学题
+              浏览 {QUESTION_BANK.length} 道情景思辨题
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
@@ -466,7 +467,7 @@ export function LandingLowerSections() {
               历史记录
             </Link>
             <Link href="/bank" className="text-[#404040] hover:text-[#0a0b0a] no-underline">
-              精选 102 题
+              精选 {QUESTION_BANK.length} 题
             </Link>
           </div>
         </div>

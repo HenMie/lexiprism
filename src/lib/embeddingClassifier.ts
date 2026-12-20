@@ -22,6 +22,11 @@ interface AxisProbeSpec {
   weights: number[];
 }
 
+interface AxisMetricSpec {
+  neutral_holdout_mean?: number;
+  neutral_holdout_maxabs?: number;
+}
+
 interface ProbeWeightsFile {
   version: string;
   model: string;
@@ -29,6 +34,9 @@ interface ProbeWeightsFile {
   normalizeL2: boolean;
   temperature: number;
   axes: Record<"ie" | "ns" | "tf" | "pj" | "emo", AxisProbeSpec>;
+  metrics?: {
+    perAxis?: Partial<Record<"ie" | "ns" | "tf" | "pj" | "emo", AxisMetricSpec>>;
+  };
 }
 
 const PROBE = probeWeightsRaw as ProbeWeightsFile;
@@ -47,7 +55,30 @@ function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
 }
 
-function l2Normalize(vec: number[]): Float64Array | null {
+/**
+ * Computes shrunk pre-tanh logit shift from neutral_holdout_mean so neutral factual prose
+ * sits near 0 instead of inheriting baseline skew (e.g., IE -0.26 introversion drift).
+ * Preserves rank-order / AUC monotonically while calibrating zero-point neutrality.
+ */
+export function getNeutralCalibrationShift(
+  axisKey: "ie" | "ns" | "tf" | "pj" | "emo"
+): number {
+  const mean = PROBE.metrics?.perAxis?.[axisKey]?.neutral_holdout_mean;
+  if (typeof mean !== "number" || !Number.isFinite(mean)) return 0;
+  // Shrinkage factor: 0.85 on 4 MBTI axes; gentler 0.45 on emo (neutral text is legitimately mildly calm)
+  const shrinkage = axisKey === "emo" ? 0.45 : 0.85;
+  return -shrinkage * Math.atanh(clamp(mean, -0.5, 0.5));
+}
+
+const NEUTRAL_LOGIT_SHIFTS: Record<"ie" | "ns" | "tf" | "pj" | "emo", number> = {
+  ie: getNeutralCalibrationShift("ie"),
+  ns: getNeutralCalibrationShift("ns"),
+  tf: getNeutralCalibrationShift("tf"),
+  pj: getNeutralCalibrationShift("pj"),
+  emo: getNeutralCalibrationShift("emo"),
+};
+
+function l2Normalize(vec: number[] | Float64Array): Float64Array | null {
   if (vec.length !== PROBE.dim) return null;
   let sumSq = 0;
   for (let i = 0; i < vec.length; i++) {
@@ -65,33 +96,39 @@ function l2Normalize(vec: number[]): Float64Array | null {
 }
 
 /**
- * Pure dot-product inference of the calibrated 5-axis L2 linear probe
+ * Pure dot-product inference of the calibrated & neutral-centered 5-axis L2 linear probe
  * on a 1024-dim L2-normalized Qwen3-Embedding-8B vector.
  */
-export function scoreEmbeddingVector(rawVec: number[]): {
+export function scoreEmbeddingVector(
+  rawVec: number[] | Float64Array,
+  opts?: { applyNeutralCentering?: boolean }
+): {
   axis: AxisScores;
   emotionalScore: number;
 } | null {
   const unit = PROBE.normalizeL2 ? l2Normalize(rawVec) : Float64Array.from(rawVec);
   if (!unit) return null;
+  const useCentering = opts?.applyNeutralCentering !== false;
 
-  const evalAxis = (spec: AxisProbeSpec): number => {
+  const evalAxis = (key: "ie" | "ns" | "tf" | "pj" | "emo"): number => {
+    const spec = PROBE.axes[key];
     const w = spec.weights;
     let dot = spec.bias;
     for (let i = 0; i < w.length; i++) {
       dot += w[i] * unit[i];
     }
-    return clamp(Math.tanh(spec.scale * dot), -0.92, 0.92);
+    const shift = useCentering ? NEUTRAL_LOGIT_SHIFTS[key] : 0;
+    return clamp(Math.tanh(spec.scale * dot + shift), -0.92, 0.92);
   };
 
   return {
     axis: {
-      ie: evalAxis(PROBE.axes.ie),
-      ns: evalAxis(PROBE.axes.ns),
-      tf: evalAxis(PROBE.axes.tf),
-      pj: evalAxis(PROBE.axes.pj),
+      ie: evalAxis("ie"),
+      ns: evalAxis("ns"),
+      tf: evalAxis("tf"),
+      pj: evalAxis("pj"),
     },
-    emotionalScore: evalAxis(PROBE.axes.emo),
+    emotionalScore: evalAxis("emo"),
   };
 }
 
@@ -117,20 +154,119 @@ function blendAxisValue(
   if (hasStrongNegationConflict) {
     return clamp(embVal * 0.35 + lexVal * 0.65, -0.92, 0.92);
   }
-  // When denoised & echo-masked lexical engine has a strong, unambiguous opposite-sign signal
-  // (e.g. "重要的人" + "开心" while causal last-token embedding latched onto concluding "价值"), balance both
+  // When denoised & echo-masked lexical engine has a strong, unambiguous opposite-sign signal, balance both
   if (Math.abs(lexVal) >= 0.45 && Math.sign(lexVal) !== Math.sign(embVal)) {
     return clamp(embVal * 0.52 + lexVal * 0.48, -0.92, 0.92);
   }
-  // When lexical engine has almost zero hits (implicit semantics), rely primarily on Qwen3 embeddings
+  // When lexical engine has zero hits on THIS question (implicit semantics), rely primarily on Qwen3 embeddings
   const wEmb = lexHits === 0 ? 0.92 : Math.abs(lexVal) < 0.08 ? 0.86 : 0.76;
   return clamp(embVal * wEmb + lexVal * (1 - wEmb), -0.92, 0.92);
+}
+
+/**
+ * Round-robin sentence budget allocator so every question in a 5-Q or 10-Q test gets
+ * balanced semantic attribution coverage instead of exhausting MAX_BATCH on Q1-Q4.
+ */
+export function selectRoundRobinSentences(
+  perQuestion: QuestionAnalysisSnapshot[],
+  budget: number
+): Array<{ attrId: string; sentence: string }> {
+  if (budget <= 0 || perQuestion.length === 0) return [];
+
+  // Within each question, prioritize longer/more informative sentences (>= 8 chars)
+  const queues = perQuestion.map((qSnap) =>
+    qSnap.attributions
+      .filter((a) => a.sentence.trim().length >= 8)
+      .slice()
+      .sort((a, b) => b.sentence.trim().length - a.sentence.trim().length)
+  );
+
+  const selected: Array<{ attrId: string; sentence: string }> = [];
+  const cursors = new Array<number>(queues.length).fill(0);
+
+  while (selected.length < budget) {
+    let addedInPass = false;
+    for (let q = 0; q < queues.length && selected.length < budget; q++) {
+      const idx = cursors[q];
+      if (idx < queues[q].length) {
+        const attr = queues[q][idx];
+        selected.push({ attrId: attr.id, sentence: attr.sentence });
+        cursors[q] += 1;
+        addedInPass = true;
+      }
+    }
+    if (!addedInPass) break;
+  }
+
+  return selected;
+}
+
+/**
+ * Computes true Vector Leave-One-Sentence-Out (Vector-LOSO) marginal axis deltas
+ * in O(k * d) with zero extra embedding requests by ablating each sentence vector
+ * from the length-weighted question sentence centroid.
+ */
+export function computeVectorLosoDeltas(
+  sentItems: Array<{ id: string; rawVec: number[]; weight: number }>
+): Map<string, AxisScores> {
+  const out = new Map<string, AxisScores>();
+  if (sentItems.length === 0) return out;
+
+  const units: Array<{ id: string; unit: Float64Array; weight: number }> = [];
+  for (const item of sentItems) {
+    const u = l2Normalize(item.rawVec);
+    if (u) units.push({ id: item.id, unit: u, weight: Math.max(0.5, item.weight) });
+  }
+  if (units.length === 0) return out;
+
+  if (units.length === 1) {
+    const single = scoreEmbeddingVector(units[0].unit);
+    if (single) {
+      out.set(units[0].id, {
+        ie: clamp(single.axis.ie * 0.65, -0.85, 0.85),
+        ns: clamp(single.axis.ns * 0.65, -0.85, 0.85),
+        tf: clamp(single.axis.tf * 0.65, -0.85, 0.85),
+        pj: clamp(single.axis.pj * 0.65, -0.85, 0.85),
+      });
+    }
+    return out;
+  }
+
+  const centroid = new Float64Array(PROBE.dim);
+  for (const item of units) {
+    for (let d = 0; d < PROBE.dim; d++) {
+      centroid[d] += item.unit[d] * item.weight;
+    }
+  }
+  const fullScore = scoreEmbeddingVector(centroid);
+  if (!fullScore) return out;
+
+  // Mild count-scaling keeps marginal deltas comparable to lexical LOSO when paragraphs have 5+ sentences
+  const countScale = clamp(Math.sqrt(units.length / 2), 1.0, 2.2);
+
+  for (const item of units) {
+    const ablated = new Float64Array(PROBE.dim);
+    for (let d = 0; d < PROBE.dim; d++) {
+      ablated[d] = centroid[d] - item.unit[d] * item.weight;
+    }
+    const withoutScore = scoreEmbeddingVector(ablated);
+    if (!withoutScore) continue;
+
+    out.set(item.id, {
+      ie: clamp((fullScore.axis.ie - withoutScore.axis.ie) * countScale, -0.85, 0.85),
+      ns: clamp((fullScore.axis.ns - withoutScore.axis.ns) * countScale, -0.85, 0.85),
+      tf: clamp((fullScore.axis.tf - withoutScore.axis.tf) * countScale, -0.85, 0.85),
+      pj: clamp((fullScore.axis.pj - withoutScore.axis.pj) * countScale, -0.85, 0.85),
+    });
+  }
+
+  return out;
 }
 
 function pickFunctionFromDelta(deltas: AxisScores): { fn: CognitiveFunction; tag: string } {
   const absMag =
     Math.abs(deltas.ie) + Math.abs(deltas.ns) + Math.abs(deltas.tf) + Math.abs(deltas.pj);
-  if (absMag < 0.06) {
+  if (absMag < 0.04) {
     return { fn: "Si", tag: "中性铺陈 / 语境过渡" };
   }
   const scores: Array<{ fn: CognitiveFunction; val: number; tag: string }> = [
@@ -201,10 +337,11 @@ async function fetchBatchEmbeddings(
 }
 
 /**
- * Enhances local Engine 1 with the calibrated Qwen3-Embedding-8B Linear Probe in ONE batched call.
- * - Encodes all answers + up to 24 unique sentences in a single /v1/embeddings request.
- * - Combines dense semantic projection with negation-aware local stylometry.
- * - Upgrades sentence-level attribution from pure lexical ablation to hybrid semantic attribution.
+ * Enhances local Engine 1 with the calibrated & neutral-centered Qwen3-Embedding-8B Linear Probe
+ * in ONE batched call.
+ * - Allocates sentence embedding budget round-robin across ALL questions.
+ * - Uses true per-question lexical hit count during per-question fusion.
+ * - Computes genuine Vector-LOSO sentence deltas aligned in scale with lexical LOSO.
  * - Returns null on any error/timeout/model mismatch so callers fall back cleanly to local Engine 1.
  */
 export async function runEmbeddingEnhancedEngine1(
@@ -218,7 +355,7 @@ export async function runEmbeddingEnhancedEngine1(
     return null;
   }
 
-  // Deduplicate texts for ONE single batched embedding request (all answers + up to 24 key sentences)
+  // Deduplicate texts for ONE single batched embedding request (all answers + balanced round-robin sentences)
   const textToIdx = new Map<string, number>();
   const batchTexts: string[] = [];
   const registerText = (raw: string): number => {
@@ -233,16 +370,12 @@ export async function runEmbeddingEnhancedEngine1(
 
   const answerIndices = validEntries.map((e) => registerText(e.answer));
 
-  // Collect sentence indices (cap total batch at 34 texts to keep latency < 2.8s)
-  const MAX_BATCH = 34;
+  const MAX_BATCH = 36;
+  const sentenceBudget = Math.max(0, MAX_BATCH - batchTexts.length);
+  const pickedSentences = selectRoundRobinSentences(baseEngine1.perQuestion, sentenceBudget);
   const sentIndexMap = new Map<string, number>();
-  for (const qSnap of baseEngine1.perQuestion) {
-    for (const attr of qSnap.attributions) {
-      if (batchTexts.length >= MAX_BATCH) break;
-      if (attr.sentence.trim().length >= 8) {
-        sentIndexMap.set(attr.id, registerText(attr.sentence));
-      }
-    }
+  for (const item of pickedSentences) {
+    sentIndexMap.set(item.attrId, registerText(item.sentence));
   }
 
   const rawVectors = await fetchBatchEmbeddings(batchTexts, cfg);
@@ -264,15 +397,13 @@ export async function runEmbeddingEnhancedEngine1(
     totalUnitW += w;
   }
   if (totalUnitW <= 0) return null;
-  const corpusEmbScore = scoreEmbeddingVector(Array.from(centroid));
+  const corpusEmbScore = scoreEmbeddingVector(centroid);
   if (!corpusEmbScore) return null;
 
-  // Per-question hybrid fusion (Qwen3 Linear Probe + Causal Last-Token Debiasing + Denoised LexiStat)
+  // Per-question hybrid fusion (Neutral-Centered Qwen3 Probe + Causal Last-Token Debiasing + Per-Q Lexical Hits)
   const maxEntropy = Math.log(16);
   const perQBlended = baseEngine1.perQuestion.map((qSnap, idx) => {
     const rawWholeEmb = scoredCache[answerIndices[idx]]!;
-    // Causal decoder embeddings (Qwen3-Embedding-8B) can over-weight the final few tokens of a paragraph.
-    // Mixing 65% whole-answer vector with 35% length-weighted sentence-mean vector preserves middle-clause intent.
     const sentEmbs: Array<{ score: NonNullable<(typeof scoredCache)[number]>; w: number }> = [];
     for (const attr of qSnap.attributions) {
       const sIdx = sentIndexMap.get(attr.id);
@@ -308,14 +439,15 @@ export async function runEmbeddingEnhancedEngine1(
     }
 
     const negCount = countExplicitNegations(qSnap.answer);
-    const lexHits = baseEngine1.lexicalHitCount ?? 0;
+    // Use THIS question's own lexicalHitCount rather than global corpus hits!
+    const qLexHits = qSnap.lexicalHitCount ?? 0;
 
     const blendOne = (axKey: keyof AxisScores): number => {
       const eVal = emb.axis[axKey];
       const lVal = qSnap.axisScores[axKey];
       const negConflict =
         negCount > 0 && Math.abs(lVal) > 0.25 && Math.sign(lVal) !== Math.sign(eVal);
-      return blendAxisValue(eVal, lVal, lexHits, negConflict);
+      return blendAxisValue(eVal, lVal, qLexHits, negConflict);
     };
 
     const axis: AxisScores = {
@@ -349,7 +481,6 @@ export async function runEmbeddingEnhancedEngine1(
     weightedEmo += emb.emotionalScore * w;
   });
 
-  // Blend holistic corpus centroid + per-question weighted average, with global negation guard
   const fullText = validEntries.map((e) => e.answer).join("\n");
   const totalNegCount = countExplicitNegations(fullText);
   const totalLexHits = baseEngine1.lexicalHitCount ?? 0;
@@ -370,8 +501,6 @@ export async function runEmbeddingEnhancedEngine1(
     pj: finalizeAxis("pj"),
   };
 
-  // Multi-question Spearman-Brown calibrated temperature:
-  // Single short snippet uses OOF calibrated T (~0.82), 5-Q tightens to ~0.58, 10-Q to ~0.48
   const nQ = validEntries.length;
   const maxAxisMag = Math.max(
     Math.abs(fusedAxis.ie),
@@ -383,9 +512,9 @@ export async function runEmbeddingEnhancedEngine1(
   const calibratedTemp = signalWeak
     ? 0.92
     : nQ >= 8
-      ? 0.48
+      ? 0.52
       : nQ >= 4
-        ? 0.56
+        ? 0.58
         : clamp(PROBE.temperature * 0.85, 0.64, 0.84);
 
   const probabilities = axisToProbabilities(fusedAxis, calibratedTemp);
@@ -393,7 +522,6 @@ export async function runEmbeddingEnhancedEngine1(
   const finalTopMbti = top3[0].mbti;
   const jungianScores = axisToJungianScores(fusedAxis, probabilities);
 
-  // Blend decoupled emotional sensitivity (Qwen3 AUC=0.897 + negation-aware local emo)
   const localEmo = baseEngine1.emotionalSensitivity?.score ?? 0;
   const embEmo = weightedEmo * 0.65 + corpusEmbScore.emotionalScore * 0.35;
   const emoNegConflict =
@@ -401,26 +529,38 @@ export async function runEmbeddingEnhancedEngine1(
   const finalEmo = emoNegConflict ? embEmo * 0.35 + localEmo * 0.65 : embEmo * 0.78 + localEmo * 0.22;
   const emotionalSensitivity = buildEmotionalSnapshot(finalEmo);
 
-  // Upgrade per-sentence attributions with true semantic vectors!
+  // Upgrade per-sentence attributions with genuine Vector-LOSO marginal deltas!
   const perQuestion: QuestionAnalysisSnapshot[] = perQBlended.map(
     ({ qSnap, axis, probs, entropy }, idx) => {
       const neutralProb = 1 / 16;
-      const upgradedAttrs: SentenceAttribution[] = qSnap.attributions.map((attr) => {
+
+      // Compute Vector-LOSO deltas across all embedded sentences in this question
+      const embeddedInQ: Array<{ id: string; rawVec: number[]; weight: number }> = [];
+      for (const attr of qSnap.attributions) {
         const sVecIdx = sentIndexMap.get(attr.id);
-        if (sVecIdx === undefined) return attr;
-        const sEmb = scoredCache[sVecIdx]!;
+        if (sVecIdx !== undefined && rawVectors[sVecIdx]) {
+          embeddedInQ.push({
+            id: attr.id,
+            rawVec: rawVectors[sVecIdx],
+            weight: Math.log1p(Math.max(6, attr.sentence.trim().length)),
+          });
+        }
+      }
+      const vecLosoMap = computeVectorLosoDeltas(embeddedInQ);
+
+      const upgradedAttrs: SentenceAttribution[] = qSnap.attributions.map((attr) => {
+        const vDelta = vecLosoMap.get(attr.id);
+        if (!vDelta) return attr;
         const sNeg = countExplicitNegations(attr.sentence);
 
-        // Combine semantic vector signal (65%) with fixed-scale LOSO delta (35%)
+        // Both vDelta (Vector-LOSO) and lV (Lexical-LOSO) are true marginal ablation deltas on aligned scales
         const blendDelta = (k: keyof AxisScores): number => {
-          const eV = sEmb.axis[k];
+          const eV = vDelta[k];
           const lV = attr.axisDeltas[k];
-          if (sNeg > 0 && Math.abs(lV) > 0.2 && Math.sign(lV) !== Math.sign(eV)) {
-            return clamp(eV * 0.3 + lV * 0.7, -0.9, 0.9);
+          if (sNeg > 0 && Math.abs(lV) > 0.15 && Math.sign(lV) !== Math.sign(eV)) {
+            return clamp(eV * 0.3 + lV * 0.7, -0.85, 0.85);
           }
-          // Damp small noisy embedding swings on very neutral sentences
-          const dampedE = Math.abs(eV) < 0.14 ? eV * 0.35 : eV * 0.75;
-          return clamp(dampedE * 0.68 + lV * 0.32, -0.9, 0.9);
+          return clamp(eV * 0.65 + lV * 0.35, -0.85, 0.85);
         };
 
         const dAxis: AxisScores = {
@@ -432,7 +572,7 @@ export async function runEmbeddingEnhancedEngine1(
         const absMag =
           Math.abs(dAxis.ie) + Math.abs(dAxis.ns) + Math.abs(dAxis.tf) + Math.abs(dAxis.pj);
 
-        const sProbs = axisToProbabilities(dAxis, 0.74);
+        const sProbs = axisToProbabilities(dAxis, 0.72);
         const mbtiWeights = ALL_MBTI_CODES.map((code) => ({
           mbti: code,
           weight: Number(
@@ -445,7 +585,7 @@ export async function runEmbeddingEnhancedEngine1(
         const top1Weight = mbtiWeights.find((w) => w.mbti === finalTopMbti)?.weight ?? 0;
         const topPos = [...mbtiWeights].sort((a, b) => b.weight - a.weight)[0];
         const { fn, tag } = pickFunctionFromDelta(dAxis);
-        const isNeutral = absMag < 0.16;
+        const isNeutral = absMag < 0.08;
 
         return {
           ...attr,
@@ -461,12 +601,11 @@ export async function runEmbeddingEnhancedEngine1(
                 ? "oppose"
                 : "neutral",
           rationaleTag: isNeutral ? "中性铺陈 / 语境过渡" : tag,
-          strength: Number(clamp(isNeutral ? 0.08 : absMag / 1.4, 0.08, 1).toFixed(3)),
+          strength: Number(clamp(isNeutral ? 0.08 : absMag / 0.9, 0.08, 1).toFixed(3)),
         };
       });
 
-      // Normalize sentence strengths within this question so heatmap contrast stays legible
-      const maxStr = Math.max(0.25, ...upgradedAttrs.map((a) => a.strength));
+      const maxStr = Math.max(0.22, ...upgradedAttrs.map((a) => a.strength));
       const normalizedAttrs = upgradedAttrs.map((a) => ({
         ...a,
         strength:
@@ -492,7 +631,7 @@ export async function runEmbeddingEnhancedEngine1(
 
   return {
     ...baseEngine1,
-    engineName: `LexiEmbed (${PROBE.model} Probe v3) + LexiStat v2`,
+    engineName: `LexiEmbed (${PROBE.model} Probe v3.1 Centered) + LexiStat v2`,
     latencyMs: baseEngine1.latencyMs + embLatency,
     axisScores: fusedAxis,
     probabilities,

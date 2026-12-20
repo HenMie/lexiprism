@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { X, Send, MessageSquare, Sparkles } from "lucide-react";
-import { loadLlmConfig } from "@/lib/storage";
-import { MBTI_PROFILES } from "@/data/mbtiProfiles";
-import type { FusedReport } from "@/types/aimbti";
-
-interface Message {
-  role: "user" | "assistant";
-  content: string;
-}
+import { X, Send, MessageSquare, Sparkles, Trash2 } from "lucide-react";
+import {
+  clearChatHistory,
+  loadChatHistory,
+  loadLlmConfig,
+  saveChatHistory,
+} from "@/lib/storage";
+import type { StructuredChatReportContext } from "@/lib/apiSecurity";
+import type { ChatMessageItem, FusedReport } from "@/types/aimbti";
 
 const SUGGESTED_PROMPTS = [
   "为什么我的说话风格和深层想法会有相似或反差？",
@@ -18,40 +18,33 @@ const SUGGESTED_PROMPTS = [
   "我刚才写的哪句话最能体现我的性格底色？",
 ];
 
-function buildReportSummary(report: FusedReport): string {
-  const profile = MBTI_PROFILES[report.topMbti];
+function buildStructuredReportContext(report: FusedReport): StructuredChatReportContext {
   const e1Top = report.engine1.top3[0];
-  const e2Top = report.engine2.primaryMbti;
-  const excerpts = report.engine1.perQuestion
-    .slice(0, 5)
-    .map((q, i) => `Q${i + 1}(${q.questionText.slice(0, 28)}): ${q.answer.slice(0, 220)}`)
-    .join("\n");
-
-  return [
-    `最终融合判型: ${report.topMbti} (${profile.title})，Top3: ${report.top3
-      .map((x) => `${x.mbti} ${(x.probability * 100).toFixed(1)}%`)
-      .join(", ")}`,
-    `双引擎共识度: ${report.consensusScore}%`,
-    `引擎 1 (文风直觉): ${e1Top.mbti} (${(e1Top.probability * 100).toFixed(1)}%)，四轴 IE=${report.engine1.axisScores.ie.toFixed(
-      2
-    )}, NS=${report.engine1.axisScores.ns.toFixed(2)}, TF=${report.engine1.axisScores.tf.toFixed(
-      2
-    )}, PJ=${report.engine1.axisScores.pj.toFixed(2)}`,
-    e2Top
-      ? `引擎 2 (深层语义): ${e2Top}，总结: ${report.engine2.deepNarrative ?? ""}`
-      : "引擎 2: 未启用",
-    `荣格八维融合分数: ${Object.entries(report.fusedJungian)
-      .map(([k, v]) => `${k}=${v}`)
-      .join(", ")}`,
-    report.sufficiency ? `样本充分度: ${report.sufficiency.label} (${report.sufficiency.charCount}字)` : "",
-    report.emotionalSensitivity
-      ? `独立情绪张力参考: ${report.emotionalSensitivity.tag} ${report.emotionalSensitivity.label} (${report.emotionalSensitivity.score})`
-      : "",
-    `分歧说明: ${report.divergenceNote}`,
-    `用户原文摘录:\n${excerpts}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  return {
+    topMbti: report.topMbti,
+    top3: report.top3.slice(0, 3),
+    consensusScore: report.consensusScore,
+    engine1TopMbti: e1Top?.mbti,
+    engine1TopProb: e1Top?.probability,
+    engine1Axis: report.engine1.axisScores,
+    engine2PrimaryMbti: report.engine2.primaryMbti,
+    fusedAxis: report.fusedAxis,
+    fusedJungian: report.fusedJungian,
+    headline: report.engine2.headline,
+    deepNarrative: report.engine2.deepNarrative,
+    surfaceVsCoreAnalysis: report.engine2.surfaceVsCoreAnalysis,
+    blindSpotReflection: report.engine2.blindSpotReflection,
+    divergenceNote: report.divergenceNote,
+    sufficiencyLabel: report.sufficiency?.label,
+    sufficiencyChars: report.sufficiency?.charCount,
+    emotionalTag: report.emotionalSensitivity?.tag,
+    emotionalLabel: report.emotionalSensitivity?.label,
+    emotionalScore: report.emotionalSensitivity?.score,
+    excerpts: report.engine1.perQuestion.slice(0, 5).map((q) => ({
+      questionText: q.questionText.slice(0, 48),
+      answer: q.answer.slice(0, 220),
+    })),
+  };
 }
 
 interface FollowUpChatDrawerProps {
@@ -65,23 +58,50 @@ export function FollowUpChatDrawer({
   onClose,
   report,
 }: FollowUpChatDrawerProps) {
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  // Reset & hydrate persisted conversation whenever report.id changes
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+    let active = true;
+    setMessages([]);
+    setError(null);
+    loadChatHistory(report.id).then((saved) => {
+      if (active) setMessages(saved);
+    });
+    return () => {
+      active = false;
+    };
+  }, [report.id]);
+
+  useEffect(() => {
+    if (open) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [messages, loading, open]);
 
   if (!open) return null;
+
+  const handleClear = async () => {
+    if (loading) return;
+    setMessages([]);
+    setError(null);
+    await clearChatHistory(report.id);
+  };
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || loading) return;
 
-    const nextMessages: Message[] = [...messages, { role: "user", content: trimmed }];
+    const userMsg: ChatMessageItem = {
+      role: "user",
+      content: trimmed,
+      createdAt: Date.now(),
+    };
+    const nextMessages: ChatMessageItem[] = [...messages, userMsg];
     setMessages([...nextMessages, { role: "assistant", content: "" }]);
     setInput("");
     setError(null);
@@ -93,8 +113,8 @@ export function FollowUpChatDrawer({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          reportSummary: buildReportSummary(report),
-          messages: nextMessages,
+          reportContext: buildStructuredReportContext(report),
+          messages: nextMessages.map((m) => ({ role: m.role, content: m.content })),
           llm,
         }),
       });
@@ -132,6 +152,18 @@ export function FollowUpChatDrawer({
           }
         }
       }
+
+      if (acc.trim()) {
+        const finalized: ChatMessageItem[] = [
+          ...nextMessages,
+          { role: "assistant", content: acc, createdAt: Date.now() },
+        ];
+        setMessages(finalized);
+        await saveChatHistory(report.id, finalized);
+      } else {
+        setMessages(nextMessages);
+        await saveChatHistory(report.id, nextMessages);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "追问失败，请稍后重试");
       setMessages(nextMessages);
@@ -158,25 +190,41 @@ export function FollowUpChatDrawer({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#d8dadd] px-6 py-4">
-          <h2 className="m-0 flex items-center gap-1.5 text-base font-extrabold">
-            <MessageSquare className="h-4 w-4" />
-            继续追问 AI · {report.topMbti}
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="关闭追问窗口"
-            className="flex h-9 w-9 items-center justify-center rounded border border-[#d8dadd] text-[#404040] hover:border-[#0a0b0a] hover:text-[#0a0b0a] cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="m-0 flex items-center gap-1.5 text-base font-extrabold truncate">
+              <MessageSquare className="h-4 w-4 shrink-0" />
+              继续追问 AI · {report.topMbti}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleClear()}
+                disabled={loading}
+                title="清空本报告对话记录"
+                aria-label="清空本报告对话记录"
+                className="flex h-9 w-9 items-center justify-center rounded border border-[#d8dadd] text-[#595b5e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] disabled:opacity-40 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭追问窗口"
+              className="flex h-9 w-9 items-center justify-center rounded border border-[#d8dadd] text-[#404040] hover:border-[#0a0b0a] hover:text-[#0a0b0a] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           {messages.length === 0 && (
             <div className="space-y-3">
               <div className="rounded border border-[#d8dadd] bg-white/75 p-4 text-xs leading-relaxed text-[#404040]">
-                AI 已经读完了你这次的 <strong>{report.topMbti}</strong> 性格报告和全部作答内容。可以直接点选下面的问题，或聊聊你在意的任何细节：
+                AI 已经读完了你这次的 <strong>{report.topMbti}</strong> 性格报告和全部作答内容。对话会自动保存在本机，刷新不丢失。可以直接点选下面的问题，或聊聊你在意的任何细节：
               </div>
               <div className="space-y-2">
                 {SUGGESTED_PROMPTS.map((q) => (
@@ -230,6 +278,7 @@ export function FollowUpChatDrawer({
           <input
             type="text"
             value={input}
+            maxLength={800}
             onChange={(e) => setInput(e.target.value)}
             placeholder="想再聊聊这份报告的哪一部分……"
             className="flex-1 rounded border border-[#c5c7cb] bg-white px-3 py-2 text-xs text-[#0a0b0a] focus:border-[#0a0b0a] focus:outline-none"

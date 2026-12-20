@@ -191,19 +191,38 @@ function QaWorkspaceInner() {
     }));
   };
 
-  const handleSwapQuestion = (sameCategoryOnly: boolean) => {
+  const handleSwapQuestion = (sameAxisOnly: boolean) => {
     const usedSet = new Set(draft.order);
-    // Prefer matching targetAxis + category first so swapping preserves psychometric balance
-    const strictPool = QUESTION_BANK.filter(
-      (q) =>
-        !usedSet.has(q.id) &&
-        (!sameCategoryOnly ||
-          (currentQuestion.targetAxis && q.targetAxis === currentQuestion.targetAxis) ||
-          q.category === currentQuestion.category)
-    );
-    const candidates =
-      strictPool.length > 0 ? strictPool : QUESTION_BANK.filter((q) => !usedSet.has(q.id));
-    if (candidates.length === 0) return;
+    const unused = QUESTION_BANK.filter((q) => !usedSet.has(q.id));
+    if (unused.length === 0) return;
+
+    let candidates = unused;
+    if (sameAxisOnly) {
+      const axis = currentQuestion.targetAxis;
+      const hasSpecificAxis = Boolean(axis && axis !== "综合");
+      if (hasSpecificAxis) {
+        // Priority 1: exact same targetAxis AND same category
+        const exactBoth = unused.filter(
+          (q) => q.targetAxis === axis && q.category === currentQuestion.category
+        );
+        // Priority 2: exact same targetAxis (preserves 4-axis psychometric balance!)
+        const sameAxis = unused.filter((q) => q.targetAxis === axis);
+        // Priority 3: fallback to same category only if same-axis pool is exhausted
+        const sameCat = unused.filter((q) => q.category === currentQuestion.category);
+        candidates =
+          exactBoth.length > 0
+            ? exactBoth
+            : sameAxis.length > 0
+              ? sameAxis
+              : sameCat.length > 0
+                ? sameCat
+                : unused;
+      } else {
+        const sameCat = unused.filter((q) => q.category === currentQuestion.category);
+        candidates = sameCat.length > 0 ? sameCat : unused;
+      }
+    }
+
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
     setDraft((prev) => {
       const nextOrder = [...prev.order];
@@ -300,7 +319,10 @@ function QaWorkspaceInner() {
     router.push("/result?run=1");
   };
 
-  const llmCfg = typeof window !== "undefined" ? loadLlmConfig() : null;
+  const [llmCfg, setLlmCfg] = useState<ReturnType<typeof loadLlmConfig> | null>(null);
+  useEffect(() => {
+    setLlmCfg(loadLlmConfig());
+  }, [reviewOpen]);
 
   return (
     <AppShell

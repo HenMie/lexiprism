@@ -100,6 +100,7 @@ export interface QuestionAnalysisSnapshot {
   probabilities: Array<{ mbti: MbtiCode; probability: number }>;
   axisScores: AxisScores;
   attributions: SentenceAttribution[];
+  lexicalHitCount?: number;
 }
 
 export interface StylometricEngineResult {
@@ -155,6 +156,31 @@ export interface SemanticEngineResult {
   filteredEvidenceCount?: number;
 }
 
+export interface PartialSemanticStream {
+  evidence?: SemanticEvidenceItem[];
+  axisReasoning?: Partial<Record<keyof AxisScores, string>>;
+  axisScores?: AxisScores;
+  primaryMbti?: MbtiCode;
+  headline?: string;
+  deepNarrative?: string;
+  surfaceVsCoreAnalysis?: string;
+  blindSpotReflection?: string;
+}
+
+export interface CalibrationSnapshot {
+  calibratedAt: number;
+  beforeMbti: MbtiCode;
+  beforeAxis: AxisScores;
+  targetedAxes: Array<keyof AxisScores>;
+  addedQuestions: Array<{ questionText: string; answer: string }>;
+}
+
+export interface ChatMessageItem {
+  role: "user" | "assistant";
+  content: string;
+  createdAt?: number;
+}
+
 export interface FusedReport {
   id: string;
   createdAt: number;
@@ -172,12 +198,17 @@ export interface FusedReport {
   engine1: StylometricEngineResult;
   engine2: SemanticEngineResult;
   selfReportMbti?: MbtiCode;
+  selfReportFit?: 1 | 2 | 3 | 4 | 5;
+  selfReportUpdatedAt?: number;
   fusionWeights?: { engine1: number; engine2: number };
+  axisFusionWeights?: Record<keyof AxisScores, { engine1: number; engine2: number }>;
   sufficiency?: SignalSufficiency;
   emotionalSensitivity?: EmotionalSensitivitySnapshot;
   signalWeak?: boolean;
   /** Axes whose absolute fused score sits in the near-neutral boundary band (|score| < 0.20) */
   borderlineAxes?: Array<keyof AxisScores>;
+  /** Set when the user completed a borderline-axis adaptive clarification round */
+  calibration?: CalibrationSnapshot;
 }
 
 export interface LlmClientConfig {

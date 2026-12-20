@@ -305,12 +305,22 @@ export default function HistoryPage() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 text-[11px] text-[#595b5e]">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#595b5e]">
                       <span className="rounded-full border border-[#d0d2d6] px-2 py-0.5 font-semibold text-[#404040]">
                         {rep.mode === "qa"
                           ? `哲学简答 (${rep.engine1.perQuestion.length} 题)`
                           : "文字速测"}
                       </span>
+                      {rep.calibration && (
+                        <span className="rounded-full border border-[#0a0b0a] px-2 py-0.5 text-[10px] font-bold text-[#0a0b0a]">
+                          已校准
+                        </span>
+                      )}
+                      {rep.selfReportMbti && (
+                        <span className="rounded-full border border-[#c5c7cb] bg-[#f7f7f7] px-2 py-0.5 text-[10px] font-semibold text-[#404040]">
+                          自评 {rep.selfReportMbti}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1 tabular-nums">
                         <Clock className="h-3 w-3" />
                         {new Date(rep.createdAt).toLocaleString("zh-CN")}

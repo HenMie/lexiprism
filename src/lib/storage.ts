@@ -1,10 +1,17 @@
-import type { AnalysisMode, DraftState, FusedReport, LlmClientConfig } from "@/types/aimbti";
+import type {
+  AnalysisMode,
+  ChatMessageItem,
+  DraftState,
+  FusedReport,
+  LlmClientConfig,
+} from "@/types/aimbti";
 import { BATTERY_VERSION, DEFAULT_10_IDS, QUICK_5_IDS } from "@/data/questions";
 
 const DB_NAME = "lexiprism-aimbti-db";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_REPORTS = "reports";
 const STORE_DRAFTS = "drafts";
+const STORE_CHATS = "chats";
 const LLM_CONFIG_KEY = "lexiprism:llm-config:v1";
 
 export const DEFAULT_LLM_CONFIG: LlmClientConfig = {
@@ -28,6 +35,9 @@ function openDB(): Promise<IDBDatabase | null> {
       }
       if (!db.objectStoreNames.contains(STORE_DRAFTS)) {
         db.createObjectStore(STORE_DRAFTS, { keyPath: "key" });
+      }
+      if (!db.objectStoreNames.contains(STORE_CHATS)) {
+        db.createObjectStore(STORE_CHATS, { keyPath: "reportId" });
       }
     };
     req.onsuccess = () => resolve(req.result);
@@ -221,11 +231,87 @@ export async function deleteReport(id: string): Promise<void> {
     if (!db) {
       const list = (await listReports()).filter((r) => r.id !== id);
       window.localStorage.setItem("lexiprism:reports", JSON.stringify(list));
+      window.localStorage.removeItem(`lexiprism:chat:${id}`);
       return;
     }
     await new Promise<void>((resolve) => {
-      const tx = db.transaction(STORE_REPORTS, "readwrite");
+      const stores = db.objectStoreNames.contains(STORE_CHATS)
+        ? [STORE_REPORTS, STORE_CHATS]
+        : [STORE_REPORTS];
+      const tx = db.transaction(stores, "readwrite");
       tx.objectStore(STORE_REPORTS).delete(id);
+      if (db.objectStoreNames.contains(STORE_CHATS)) {
+        tx.objectStore(STORE_CHATS).delete(id);
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    // ignore
+  }
+}
+
+export async function loadChatHistory(reportId: string): Promise<ChatMessageItem[]> {
+  if (!reportId) return [];
+  try {
+    const db = await openDB();
+    if (!db || !db.objectStoreNames.contains(STORE_CHATS)) {
+      const raw = window.localStorage.getItem(`lexiprism:chat:${reportId}`);
+      return raw ? (JSON.parse(raw) as ChatMessageItem[]) : [];
+    }
+    return await new Promise((resolve) => {
+      const tx = db.transaction(STORE_CHATS, "readonly");
+      const req = tx.objectStore(STORE_CHATS).get(reportId);
+      req.onsuccess = () => resolve((req.result?.messages as ChatMessageItem[]) ?? []);
+      req.onerror = () => resolve([]);
+    });
+  } catch {
+    return [];
+  }
+}
+
+export async function saveChatHistory(
+  reportId: string,
+  messages: ChatMessageItem[]
+): Promise<void> {
+  if (!reportId) return;
+  const trimmed = messages.slice(-40);
+  try {
+    const db = await openDB();
+    if (!db || !db.objectStoreNames.contains(STORE_CHATS)) {
+      window.localStorage.setItem(`lexiprism:chat:${reportId}`, JSON.stringify(trimmed));
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_CHATS, "readwrite");
+      tx.objectStore(STORE_CHATS).put({
+        reportId,
+        messages: trimmed,
+        updatedAt: Date.now(),
+      });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    });
+  } catch {
+    try {
+      window.localStorage.setItem(`lexiprism:chat:${reportId}`, JSON.stringify(trimmed));
+    } catch {
+      // ignore quota error
+    }
+  }
+}
+
+export async function clearChatHistory(reportId: string): Promise<void> {
+  if (!reportId) return;
+  try {
+    const db = await openDB();
+    if (!db || !db.objectStoreNames.contains(STORE_CHATS)) {
+      window.localStorage.removeItem(`lexiprism:chat:${reportId}`);
+      return;
+    }
+    await new Promise<void>((resolve) => {
+      const tx = db.transaction(STORE_CHATS, "readwrite");
+      tx.objectStore(STORE_CHATS).delete(reportId);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     });
