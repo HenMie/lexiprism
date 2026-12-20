@@ -1,11 +1,29 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { Activity, SquareFunction } from "lucide-react";
+import { Activity, SquareFunction, Volume2, VolumeX } from "lucide-react";
 import { AlphabetStormCanvas } from "./AlphabetStormCanvas";
 import { ApiSettingsDrawer } from "./ApiSettingsDrawer";
+import { HeroWaveCanvas } from "./HeroWaveCanvas";
 import { QUESTION_BANK } from "@/data/questions";
+import {
+  isInkAudioEnabled,
+  playWaterDrop,
+  subscribeInkAudio,
+  toggleInkAudio,
+} from "@/lib/inkAudio";
+
+const HeroWebGLStorm = dynamic(
+  () => import("./HeroWebGLStorm").then((m) => m.HeroWebGLStorm),
+  { ssr: false }
+);
+
+const HeroWaterShader = dynamic(
+  () => import("./HeroWaterShader").then((m) => m.HeroWaterShader),
+  { ssr: false }
+);
 
 const SAMPLE_ATTRIBUTION_BARS = [
   { h: 52, tone: "#595b5e" },
@@ -42,6 +60,8 @@ const SAMPLE_ATTRIBUTION_BARS = [
   { h: 18, tone: "#404040" },
 ];
 
+const COL1_AXIS_LABELS = ["措辞", "节奏", "标点", "情绪", "八维"] as const;
+
 const SAMPLE_JUNGIAN_METRICS: Array<{
   code: "Ti" | "Ne" | "Ni" | "Te";
   pct: number;
@@ -53,18 +73,43 @@ const SAMPLE_JUNGIAN_METRICS: Array<{
   { code: "Te", pct: 58, swatch: "/assets/swatches/swatch-te.png" },
 ];
 
-// Confined to the CTA's own right boundary and upward drift so particles never collide with adjacent button
+// Confined to the CTA's own right & upper-right boundary so particles never collide with adjacent button
 const CTA_EDGE_SPECKS = [
-  { ch: "言", right: "2px", top: "-2px", dx: "2px", dy: "-11px", delay: "0ms" },
-  { ch: "棱", right: "10px", top: "-3px", dx: "4px", dy: "-14px", delay: "50ms" },
-  { ch: "·", right: "4px", top: "4px", dx: "5px", dy: "-8px", delay: "95ms" },
-  { ch: "思", right: "18px", top: "-2px", dx: "3px", dy: "-12px", delay: "130ms" },
+  { ch: "言", right: "4px", top: "-4px", dx: "2px", dy: "-13px", rot: "-9deg", size: "10px", delay: "0ms" },
+  { ch: "·", right: "15px", top: "-2px", dx: "1px", dy: "-10px", rot: "0deg", size: "10px", delay: "45ms" },
+  { ch: "棱", right: "24px", top: "-3px", dx: "-1px", dy: "-15px", rot: "8deg", size: "8.5px", delay: "85ms" },
+  { ch: "·", right: "1px", top: "24%", dx: "5px", dy: "-6px", rot: "0deg", size: "9px", delay: "120ms" },
+  { ch: "思", right: "2px", top: "58%", dx: "5px", dy: "-4px", rot: "11deg", size: "8.5px", delay: "155ms" },
+  { ch: "·", right: "9px", top: "82%", dx: "3px", dy: "4px", rot: "0deg", size: "8px", delay: "185ms" },
 ];
 
 export function HeroStage() {
   const frameRef = useRef<HTMLElement>(null);
   const [stormEnabled, setStormEnabled] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
+  const [waveHighlight, setWaveHighlight] = useState<"both" | "e1" | "e2">("both");
+  const [reflectionPulse, setReflectionPulse] = useState(0);
+  const [webglActive, setWebglActive] = useState<boolean | null>(null);
+  const [splashSignal, setSplashSignal] = useState({ id: 0, normX: 0.72, strength: 0.5 });
+
+  useEffect(() => {
+    setAudioEnabled(isInkAudioEnabled());
+    return subscribeInkAudio(setAudioEnabled);
+  }, []);
+
+  const handleWaterSplash = useCallback((normX: number, strength = 0.65) => {
+    setSplashSignal((prev) => ({ id: prev.id + 1, normX, strength }));
+  }, []);
+
+  const activeCol1AxisIdx =
+    hoveredBarIdx !== null
+      ? Math.min(
+          COL1_AXIS_LABELS.length - 1,
+          Math.floor((hoveredBarIdx / SAMPLE_ATTRIBUTION_BARS.length) * COL1_AXIS_LABELS.length)
+        )
+      : null;
 
   return (
     <>
@@ -73,8 +118,20 @@ export function HeroStage() {
         className="hero-comp-frame"
         aria-label="言棱 · LexiPrism 首屏"
       >
-        {/* Interactive Canvas2D physical character storm, right-edge ink-dust erosion & water ripples */}
-        <AlphabetStormCanvas enabled={stormEnabled} containerRef={frameRef} />
+        {/* Act I: WebGL2 9,200+ GPU 3D Ink Storm + 320 3D Chinese Glyph Sprites (falls back cleanly to 2D Canvas) */}
+        <HeroWebGLStorm
+          enabled={stormEnabled}
+          containerRef={frameRef}
+          onWaterSplash={handleWaterSplash}
+          onWebGLStatus={setWebglActive}
+        />
+        {webglActive === false && (
+          <AlphabetStormCanvas
+            enabled={stormEnabled}
+            containerRef={frameRef}
+            reflectionPulse={reflectionPulse}
+          />
+        )}
 
         {/* Matte fiber paper texture sample anchor */}
         <div
@@ -108,6 +165,7 @@ export function HeroStage() {
         >
           <div
             aria-hidden="true"
+            className="hero-enter-rule-x"
             style={{
               position: "absolute",
               left: "var(--rail-px)",
@@ -115,6 +173,7 @@ export function HeroStage() {
               top: "61.6%",
               height: "1px",
               backgroundColor: "#d8dadd",
+              animationDelay: "280ms",
             }}
           />
         </aside>
@@ -161,11 +220,13 @@ export function HeroStage() {
           </Link>
           <div
             aria-hidden="true"
+            className="hero-enter-rule-x"
             style={{
               marginTop: "var(--rail-rule-mt)",
               width: "100%",
               height: "2px",
               backgroundColor: "#0a0b0a",
+              animationDelay: "80ms",
             }}
           />
         </div>
@@ -198,6 +259,7 @@ export function HeroStage() {
             <span>首页</span>
             <span
               aria-hidden="true"
+              className={stormEnabled ? "ink-beacon-dot" : undefined}
               style={{
                 width: "5px",
                 height: "5px",
@@ -209,7 +271,7 @@ export function HeroStage() {
           </Link>
           <Link
             href="/qa"
-            className="text-[#404040] hover:text-[#0a0b0a] no-underline transition-colors"
+            className="rail-nav-link text-[#404040] hover:text-[#0a0b0a] no-underline"
             style={{
               fontSize: "var(--rail-nav-fs)",
               fontWeight: 500,
@@ -221,7 +283,7 @@ export function HeroStage() {
           </Link>
           <Link
             href="/style"
-            className="text-[#404040] hover:text-[#0a0b0a] no-underline transition-colors"
+            className="rail-nav-link text-[#404040] hover:text-[#0a0b0a] no-underline"
             style={{
               fontSize: "var(--rail-nav-fs)",
               fontWeight: 500,
@@ -233,7 +295,7 @@ export function HeroStage() {
           </Link>
           <Link
             href="/history"
-            className="text-[#404040] hover:text-[#0a0b0a] no-underline transition-colors"
+            className="rail-nav-link text-[#404040] hover:text-[#0a0b0a] no-underline"
             style={{
               fontSize: "var(--rail-nav-fs)",
               fontWeight: 500,
@@ -245,7 +307,7 @@ export function HeroStage() {
           </Link>
           <Link
             href="/bank"
-            className="text-[#404040] hover:text-[#0a0b0a] whitespace-nowrap no-underline transition-colors"
+            className="rail-nav-link text-[#404040] hover:text-[#0a0b0a] whitespace-nowrap no-underline"
             style={{
               fontSize: "var(--rail-nav-fs)",
               fontWeight: 500,
@@ -339,7 +401,7 @@ export function HeroStage() {
           </div>
         </div>
 
-        {/* Utility icon controls: toggle live storm + open AI Settings */}
+        {/* Utility icon controls: toggle live GPU storm + opt-in paper-ink sound + AI Settings */}
         <div
           data-region="rail-utility-icons"
           style={{
@@ -350,46 +412,71 @@ export function HeroStage() {
             height: "var(--r-rail-utility-icons-h)",
             display: "flex",
             alignItems: "center",
-            gap: "8px",
+            gap: "6px",
             zIndex: 22,
           }}
         >
           <button
             type="button"
             onClick={() => setStormEnabled((v) => !v)}
-            title={stormEnabled ? "暂停背景文字动效" : "开启背景文字动效"}
-            aria-label={stormEnabled ? "暂停背景文字动效" : "开启背景文字动效"}
+            title={stormEnabled ? "暂停 3D 文字风暴动效" : "开启 3D 文字风暴动效"}
+            aria-label={stormEnabled ? "暂停 3D 文字风暴动效" : "开启 3D 文字风暴动效"}
             aria-pressed={stormEnabled}
-            className="flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors cursor-pointer bg-transparent p-0"
-            style={{ width: "clamp(26px, 1.88vw, 28px)", height: "clamp(26px, 1.82vw, 28px)" }}
+            className={`ink-press flex items-center justify-center rounded border transition-colors cursor-pointer p-0 ${
+              stormEnabled
+                ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7] hover:bg-[#242628]"
+                : "border-[#c5c7cb] bg-transparent text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
+            }`}
+            style={{ width: "clamp(25px, 1.82vw, 28px)", height: "clamp(25px, 1.82vw, 28px)" }}
           >
-            <Activity style={{ width: "14px", height: "14px" }} strokeWidth={1.8} />
+            <Activity style={{ width: "13px", height: "13px" }} strokeWidth={1.8} />
+          </button>
+          <button
+            type="button"
+            onClick={() => toggleInkAudio()}
+            title={audioEnabled ? "关闭纸墨微声效" : "开启纸墨微声效（默认静音）"}
+            aria-label={audioEnabled ? "关闭纸墨微声效" : "开启纸墨微声效"}
+            aria-pressed={audioEnabled}
+            className={`ink-press flex items-center justify-center rounded border transition-colors cursor-pointer p-0 ${
+              audioEnabled
+                ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7] hover:bg-[#242628]"
+                : "border-[#c5c7cb] bg-transparent text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
+            }`}
+            style={{ width: "clamp(25px, 1.82vw, 28px)", height: "clamp(25px, 1.82vw, 28px)" }}
+          >
+            {audioEnabled ? (
+              <Volume2 style={{ width: "13px", height: "13px" }} strokeWidth={1.85} />
+            ) : (
+              <VolumeX style={{ width: "13px", height: "13px" }} strokeWidth={1.85} />
+            )}
           </button>
           <button
             type="button"
             onClick={() => setSettingsOpen(true)}
             title="AI 深度解读设置"
             aria-label="AI 深度解读设置"
-            className="flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors cursor-pointer bg-transparent p-0"
-            style={{ width: "clamp(26px, 1.88vw, 28px)", height: "clamp(26px, 1.82vw, 28px)" }}
+            className="ink-press flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors cursor-pointer bg-transparent p-0"
+            style={{ width: "clamp(25px, 1.82vw, 28px)", height: "clamp(25px, 1.82vw, 28px)" }}
           >
             <SquareFunction
-              style={{ width: "14px", height: "14px" }}
+              style={{ width: "13px", height: "13px" }}
               strokeWidth={1.85}
             />
           </button>
         </div>
 
-        {/* Storm dispersion raster plate (true transparent RGBA PNG — safe across WebKit/WKWebView) */}
+        {/* Storm dispersion raster undertone: full strength without WebGL, recedes gently so live 9,200 GPU particles lead */}
         <figure
           data-region="storm-particles-plate"
-          className="m-0 pointer-events-none"
+          className="hero-enter-storm-plate m-0 pointer-events-none"
           style={{
             position: "absolute",
             left: "var(--r-storm-particles-plate-x)",
             top: "var(--r-storm-particles-plate-y)",
             width: "var(--r-storm-particles-plate-w)",
             height: "var(--r-storm-particles-plate-h)",
+            opacity: webglActive && stormEnabled ? 0.34 : 1,
+            transition: "opacity 600ms ease",
             zIndex: 5,
           }}
         >
@@ -400,7 +487,7 @@ export function HeroStage() {
           />
         </figure>
 
-        {/* Monumental display headline: 字句 / 即人格 */}
+        {/* Monumental display headline: 字句 / 即人格 — authored press-print slit reveal */}
         <h1
           className="m-0 font-normal"
           style={{
@@ -414,6 +501,7 @@ export function HeroStage() {
         >
           <span
             data-region="hero-display-top"
+            className="hero-enter-display-top"
             style={{
               position: "absolute",
               left: 0,
@@ -443,6 +531,7 @@ export function HeroStage() {
           </span>
           <span
             data-region="hero-display-bottom"
+            className="hero-enter-display-bottom"
             style={{
               position: "absolute",
               left: 0,
@@ -474,7 +563,7 @@ export function HeroStage() {
         {/* Hero value proposition subtitle */}
         <p
           data-region="hero-subtitle"
-          className="m-0"
+          className="hero-enter-copy m-0"
           style={{
             position: "absolute",
             left: "var(--r-hero-subtitle-x)",
@@ -487,6 +576,7 @@ export function HeroStage() {
             lineHeight: 1.55,
             color: "#1c1d1e",
             zIndex: 15,
+            animationDelay: "260ms",
           }}
         >
           从字里行间读懂你的性格：文风直觉 ×
@@ -497,6 +587,7 @@ export function HeroStage() {
         {/* Primary solid storm-black CTA with confined right-edge erosion dissolution */}
         <div
           data-region="cta-qa"
+          className="hero-enter-copy"
           style={{
             position: "absolute",
             left: "var(--r-cta-qa-x)",
@@ -505,11 +596,12 @@ export function HeroStage() {
             height: "var(--r-cta-qa-h)",
             padding: "0.24cqw 0.22cqw 0.18cqw 0.22cqw",
             zIndex: 20,
+            animationDelay: "340ms",
           }}
         >
           <Link
             href="/qa"
-            className="cta-dissolve-btn group relative flex h-full w-full items-center justify-center no-underline"
+            className="cta-dissolve-btn ink-press group relative flex h-full w-full items-center justify-center no-underline"
             style={{
               backgroundColor: "#0a0b0a",
               color: "#f7f7f7",
@@ -519,7 +611,7 @@ export function HeroStage() {
               letterSpacing: "0.015em",
             }}
           >
-            <span>开始 10 题哲学简答</span>
+            <span className="relative z-10">开始 10 题哲学简答</span>
             <span aria-hidden="true" className="cta-edge-dissolve-mask" />
             {CTA_EDGE_SPECKS.map((g, idx) => (
               <span
@@ -530,8 +622,10 @@ export function HeroStage() {
                   {
                     right: g.right,
                     top: g.top,
+                    fontSize: g.size,
                     "--dx": g.dx,
                     "--dy": g.dy,
+                    "--rot": g.rot,
                     transitionDelay: g.delay,
                   } as React.CSSProperties
                 }
@@ -542,9 +636,10 @@ export function HeroStage() {
           </Link>
         </div>
 
-        {/* Secondary outlined CTA */}
+        {/* Secondary outlined CTA with crisp left-to-right architectural ink-flood polarity flip */}
         <div
           data-region="cta-style"
+          className="hero-enter-copy"
           style={{
             position: "absolute",
             left: "var(--r-cta-style-x)",
@@ -553,11 +648,12 @@ export function HeroStage() {
             height: "var(--r-cta-style-h)",
             padding: "0.24cqw 0.22cqw 0.18cqw 0.22cqw",
             zIndex: 20,
+            animationDelay: "400ms",
           }}
         >
           <Link
             href="/style"
-            className="cta-dissolve-btn group relative flex h-full w-full items-center justify-center no-underline transition-colors hover:bg-[#0a0b0a] hover:text-[#f7f7f7]"
+            className="cta-ink-flood ink-press relative flex h-full w-full items-center justify-center overflow-hidden no-underline"
             style={{
               backgroundColor: "transparent",
               color: "#0a0b0a",
@@ -568,16 +664,25 @@ export function HeroStage() {
               letterSpacing: "0.015em",
             }}
           >
-            <span>粘贴文字速测</span>
+            <span className="relative z-10">粘贴文字速测</span>
           </Link>
         </div>
 
-        {/* Condensed metallic-silver & jet-black reflection sample result aligned 1:1 over water reflection */}
+        {/* Condensed metallic-silver & jet-black reflection sample result aligned 1:1 over GLSL water pool */}
         <Link
           href="/result?demo=1"
           title="查看完整的 INTP 示例性格报告"
           data-region="result-reflection-title"
-          className="no-underline hover:opacity-85 transition-opacity"
+          onMouseEnter={() => {
+            setReflectionPulse((n) => n + 1);
+            handleWaterSplash(0.68, 0.95);
+            playWaterDrop();
+          }}
+          onFocus={() => {
+            setReflectionPulse((n) => n + 1);
+            handleWaterSplash(0.68, 0.85);
+          }}
+          className="hero-enter-reflection reflection-link group no-underline"
           style={{
             position: "absolute",
             left: "var(--r-result-reflection-title-x)",
@@ -618,6 +723,7 @@ export function HeroStage() {
             ·
           </span>
           <span
+            className="transition-colors duration-300 group-hover:text-[#242628]"
             style={{
               fontFamily: "var(--font-display)",
               fontWeight: 800,
@@ -630,7 +736,7 @@ export function HeroStage() {
             逻辑学家
           </span>
           <span
-            className="tabular-nums"
+            className="tabular-nums transition-colors duration-300 group-hover:text-[#0a0b0a]"
             style={{
               marginLeft: "0.75cqw",
               fontFamily: "var(--font-body)",
@@ -643,24 +749,29 @@ export function HeroStage() {
           </span>
         </Link>
 
-        {/* Mirrored water-ripple reflection plate aligned 1:1 directly beneath INTP · 逻辑学家 */}
+        {/* Act I: Real-Time GLSL 2D Wave-Equation Water Refraction Pool directly beneath INTP · 逻辑学家 */}
         <figure
           data-region="water-ripple-plate"
-          className="m-0 pointer-events-none"
+          className="m-0 relative"
           style={{
             position: "absolute",
             left: "57.6%",
             top: "var(--r-water-ripple-plate-y)",
             width: "32.4%",
             height: "var(--r-water-ripple-plate-h)",
-            zIndex: 8,
+            zIndex: 18,
           }}
         >
+          {/* Static fallback plate (hidden gently once real-time GLSL wave shader is live & enabled) */}
           <img
             src="/assets/plates/water-ripple-plate.png?v=2"
             alt=""
-            className="h-full w-full object-fill"
+            className="pointer-events-none h-full w-full object-fill transition-opacity duration-500"
+            style={{ opacity: webglActive && stormEnabled ? 0.16 : 1 }}
           />
+          <div className="absolute inset-0">
+            <HeroWaterShader enabled={stormEnabled} splashSignal={splashSignal} />
+          </div>
         </figure>
 
         {/* Bottom 4-column architectural hairline strip */}
@@ -712,7 +823,7 @@ export function HeroStage() {
           />
         </section>
 
-        {/* Column 1: Sample sentence-level attribution */}
+        {/* Column 1: Interactive seismic sample sentence-level attribution */}
         <h2
           data-region="col1-title"
           className="m-0"
@@ -735,6 +846,7 @@ export function HeroStage() {
         <div
           data-region="col1-chart"
           aria-label="示例逐句影响分布"
+          onMouseLeave={() => setHoveredBarIdx(null)}
           style={{
             position: "absolute",
             left: "var(--r-col1-chart-x)",
@@ -751,18 +863,33 @@ export function HeroStage() {
             className="flex items-end justify-between"
             style={{ height: "74%", paddingLeft: "0.25cqw", paddingRight: "0.25cqw" }}
           >
-            {SAMPLE_ATTRIBUTION_BARS.map((bar, idx) => (
-              <span
-                key={idx}
-                className="origin-bottom transition-transform duration-200 hover:scale-y-125"
-                style={{
-                  width: "2.1%",
-                  height: `${bar.h}%`,
-                  backgroundColor: bar.tone,
-                  borderRadius: "1px 1px 0 0",
-                }}
-              />
-            ))}
+            {SAMPLE_ATTRIBUTION_BARS.map((bar, idx) => {
+              let proximityScale = 1;
+              if (hoveredBarIdx !== null) {
+                const dist = Math.abs(idx - hoveredBarIdx);
+                if (dist <= 3) {
+                  proximityScale = 1 + Math.exp(-(dist * dist) / 3.8) * 0.42;
+                }
+              }
+              return (
+                <span
+                  key={idx}
+                  onMouseEnter={() => setHoveredBarIdx(idx)}
+                  className="hero-bar-rise origin-bottom"
+                  style={{
+                    width: "2.1%",
+                    height: `${bar.h}%`,
+                    backgroundColor:
+                      hoveredBarIdx === idx ? "#0a0b0a" : bar.tone,
+                    borderRadius: "1px 1px 0 0",
+                    transform: `scaleY(${proximityScale.toFixed(3)})`,
+                    transition:
+                      "transform 260ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease",
+                    animationDelay: `${340 + idx * 14}ms`,
+                  }}
+                />
+              );
+            })}
           </div>
           <div
             className="flex items-center justify-between border-t border-[#e2e3e5] pt-[0.35cqw] pb-[0.35cqw]"
@@ -774,15 +901,22 @@ export function HeroStage() {
               paddingRight: "0.2cqw",
             }}
           >
-            <span>措辞</span>
-            <span>节奏</span>
-            <span>标点</span>
-            <span>情绪</span>
-            <span>八维</span>
+            {COL1_AXIS_LABELS.map((label, idx) => (
+              <span
+                key={label}
+                className="transition-colors duration-200"
+                style={{
+                  color: activeCol1AxisIdx === idx ? "#0a0b0a" : "#595b5e",
+                  fontWeight: activeCol1AxisIdx === idx ? 700 : 400,
+                }}
+              >
+                {label}
+              </span>
+            ))}
           </div>
         </div>
 
-        {/* Column 2: Stylometry vs deep reading consensus (marked as sample) */}
+        {/* Column 2: Living dual-engine harmonic interference wave */}
         <h2
           data-region="col2-title"
           className="m-0 tabular-nums"
@@ -804,7 +938,7 @@ export function HeroStage() {
         </h2>
         <figure
           data-region="col2-wave-plate"
-          className="m-0 pointer-events-none"
+          className="m-0"
           style={{
             position: "absolute",
             left: "var(--r-col2-wave-plate-x)",
@@ -814,10 +948,9 @@ export function HeroStage() {
             zIndex: 19,
           }}
         >
-          <img
-            src="/assets/plates/col2-wave-plate.png?v=2"
-            alt=""
-            className="h-full w-full object-cover"
+          <HeroWaveCanvas
+            enabled={stormEnabled}
+            highlightEngine={waveHighlight}
           />
         </figure>
         <div
@@ -834,35 +967,49 @@ export function HeroStage() {
             zIndex: 19,
           }}
         >
-          <span
-            className="inline-flex items-center rounded-full border border-[#d0d2d6]"
+          <button
+            type="button"
+            onMouseEnter={() => setWaveHighlight("e1")}
+            onMouseLeave={() => setWaveHighlight("both")}
+            onFocus={() => setWaveHighlight("e1")}
+            onBlur={() => setWaveHighlight("both")}
+            className="inline-flex items-center rounded-full border transition-colors duration-200 cursor-pointer bg-transparent"
             style={{
               padding: "0.14cqw 0.72cqw",
               fontSize: "0.94cqw",
               fontWeight: 500,
-              color: "#404040",
+              borderColor: waveHighlight === "e1" ? "#0a0b0a" : "#d0d2d6",
+              backgroundColor: waveHighlight === "e1" ? "#0a0b0a" : "transparent",
+              color: waveHighlight === "e1" ? "#f7f7f7" : "#404040",
               lineHeight: 1.2,
               letterSpacing: "-0.04em",
             }}
           >
             文风直觉
-          </span>
-          <span
-            className="inline-flex items-center rounded-full border border-[#d0d2d6]"
+          </button>
+          <button
+            type="button"
+            onMouseEnter={() => setWaveHighlight("e2")}
+            onMouseLeave={() => setWaveHighlight("both")}
+            onFocus={() => setWaveHighlight("e2")}
+            onBlur={() => setWaveHighlight("both")}
+            className="inline-flex items-center rounded-full border transition-colors duration-200 cursor-pointer bg-transparent"
             style={{
               padding: "0.14cqw 0.72cqw",
               fontSize: "0.94cqw",
               fontWeight: 500,
-              color: "#404040",
+              borderColor: waveHighlight === "e2" ? "#0a0b0a" : "#d0d2d6",
+              backgroundColor: waveHighlight === "e2" ? "#0a0b0a" : "transparent",
+              color: waveHighlight === "e2" ? "#f7f7f7" : "#404040",
               lineHeight: 1.2,
               letterSpacing: "-0.04em",
             }}
           >
             深度解读
-          </span>
+          </button>
         </div>
 
-        {/* Column 3: Jungian 8-function sample signals with 4 distinct procedural ink swatches */}
+        {/* Column 3: Jungian 8-function sample signals with animated bars & tactile swatches */}
         <h2
           data-region="col3-title"
           className="m-0"
@@ -900,10 +1047,10 @@ export function HeroStage() {
             zIndex: 19,
           }}
         >
-          {SAMPLE_JUNGIAN_METRICS.map((item) => (
+          {SAMPLE_JUNGIAN_METRICS.map((item, idx) => (
             <div
               key={item.code}
-              className="flex items-center justify-between gap-[0.45cqw] min-w-0"
+              className="group flex items-center justify-between gap-[0.45cqw] min-w-0"
             >
               <div className="flex-1 min-w-0">
                 <div
@@ -939,27 +1086,32 @@ export function HeroStage() {
                   }}
                 >
                   <div
+                    className="hero-bar-fill-x origin-left"
                     style={{
                       width: `${item.pct}%`,
                       height: "100%",
                       backgroundColor: "#0a0b0a",
+                      animationDelay: `${420 + idx * 70}ms`,
                     }}
                   />
                 </div>
               </div>
-              <img
-                src={item.swatch}
-                alt=""
-                aria-hidden="true"
+              <span
+                className="swatch-frame block shrink-0 overflow-hidden transition-colors duration-200 group-hover:border-[#0a0b0a]"
                 style={{
                   width: "1.95cqw",
                   height: "1.95cqw",
-                  flexShrink: 0,
-                  objectFit: "cover",
                   borderRadius: "0.32cqw",
                   border: "1px solid #d0d2d6",
                 }}
-              />
+              >
+                <img
+                  src={item.swatch}
+                  alt=""
+                  aria-hidden="true"
+                  className="h-full w-full object-cover transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110"
+                />
+              </span>
             </div>
           ))}
         </div>

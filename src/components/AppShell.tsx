@@ -3,9 +3,14 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, SquareFunction } from "lucide-react";
+import { Activity, SquareFunction, Volume2, VolumeX } from "lucide-react";
 import { ApiSettingsDrawer } from "./ApiSettingsDrawer";
 import { QUESTION_BANK } from "@/data/questions";
+import {
+  isInkAudioEnabled,
+  subscribeInkAudio,
+  toggleInkAudio,
+} from "@/lib/inkAudio";
 import { loadLlmConfig, listReports } from "@/lib/storage";
 import type { LlmClientConfig } from "@/types/aimbti";
 
@@ -32,8 +37,14 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(false);
   const [llmConfig, setLlmConfig] = useState<LlmClientConfig | null>(null);
   const [archiveCount, setArchiveCount] = useState<number>(0);
+
+  useEffect(() => {
+    setAudioEnabled(isInkAudioEnabled());
+    return subscribeInkAudio(setAudioEnabled);
+  }, []);
 
   useEffect(() => {
     setLlmConfig(loadLlmConfig());
@@ -126,7 +137,7 @@ export function AppShell({
                   className={`flex items-center justify-between whitespace-nowrap no-underline transition-colors ${
                     active
                       ? "font-bold text-[#0a0b0a]"
-                      : "font-medium text-[#404040] hover:text-[#0a0b0a]"
+                      : "rail-nav-link font-medium text-[#404040] hover:text-[#0a0b0a]"
                   }`}
                   style={{
                     fontSize: "var(--rail-nav-fs)",
@@ -137,6 +148,7 @@ export function AppShell({
                   <span>{item.label}</span>
                   {active && (
                     <span
+                      className="ink-beacon-dot"
                       style={{
                         width: "5px",
                         height: "5px",
@@ -167,23 +179,42 @@ export function AppShell({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 pt-1">
+          <div className="flex items-center gap-1.5 pt-1">
             <Link
               href="/result?demo=1"
               title="查看示例报告"
               aria-label="查看示例报告"
-              className="flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors"
-              style={{ width: "clamp(26px, 1.88vw, 28px)", height: "clamp(26px, 1.82vw, 28px)" }}
+              className="ink-press flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors"
+              style={{ width: "clamp(25px, 1.82vw, 28px)", height: "clamp(25px, 1.82vw, 28px)" }}
             >
               <Activity className="h-3.5 w-3.5" strokeWidth={1.8} />
             </Link>
             <button
               type="button"
+              onClick={() => toggleInkAudio()}
+              title={audioEnabled ? "关闭纸墨微声效" : "开启纸墨微声效（默认静音）"}
+              aria-label={audioEnabled ? "关闭纸墨微声效" : "开启纸墨微声效"}
+              aria-pressed={audioEnabled}
+              className={`ink-press flex items-center justify-center rounded border transition-colors cursor-pointer ${
+                audioEnabled
+                  ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7] hover:bg-[#242628]"
+                  : "border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
+              }`}
+              style={{ width: "clamp(25px, 1.82vw, 28px)", height: "clamp(25px, 1.82vw, 28px)" }}
+            >
+              {audioEnabled ? (
+                <Volume2 className="h-3.5 w-3.5" strokeWidth={1.85} />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5" strokeWidth={1.85} />
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setSettingsOpen(true)}
               title="AI 深度解读设置"
               aria-label="AI 深度解读设置"
-              className="flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors cursor-pointer"
-              style={{ width: "clamp(26px, 1.88vw, 28px)", height: "clamp(26px, 1.82vw, 28px)" }}
+              className="ink-press flex items-center justify-center rounded border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors cursor-pointer"
+              style={{ width: "clamp(25px, 1.82vw, 28px)", height: "clamp(25px, 1.82vw, 28px)" }}
             >
               <SquareFunction className="h-3.5 w-3.5" strokeWidth={1.85} />
             </button>
@@ -217,10 +248,29 @@ export function AppShell({
               href="/result?demo=1"
               title="查看示例报告"
               aria-label="查看示例报告"
-              className="flex h-8 w-8 items-center justify-center rounded-[5px] border border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors"
+              className="inline-flex h-8 items-center gap-1 rounded-[5px] border border-[#c5c7cb] px-2 text-[11px] font-semibold text-[#2b2c2e] no-underline hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors"
             >
-              <Activity className="h-[15px] w-[15px]" strokeWidth={1.8} />
+              <Activity className="h-[13px] w-[13px]" strokeWidth={1.8} />
+              <span>示例</span>
             </Link>
+            <button
+              type="button"
+              onClick={() => toggleInkAudio()}
+              title={audioEnabled ? "关闭纸墨微声效" : "开启纸墨微声效"}
+              aria-label={audioEnabled ? "关闭纸墨微声效" : "开启纸墨微声效"}
+              aria-pressed={audioEnabled}
+              className={`flex h-8 w-8 items-center justify-center rounded-[5px] border transition-colors cursor-pointer ${
+                audioEnabled
+                  ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
+                  : "border-[#c5c7cb] text-[#2b2c2e] hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
+              }`}
+            >
+              {audioEnabled ? (
+                <Volume2 className="h-[15px] w-[15px]" strokeWidth={1.85} />
+              ) : (
+                <VolumeX className="h-[15px] w-[15px]" strokeWidth={1.85} />
+              )}
+            </button>
             <button
               type="button"
               onClick={() => setSettingsOpen(true)}

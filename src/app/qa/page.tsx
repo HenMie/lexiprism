@@ -29,7 +29,9 @@ import {
   createEmptyDraft,
   loadDraft,
   loadLlmConfig,
+  sanitizeDemoPoisonedDraft,
   saveDraft,
+  savePendingRun,
 } from "@/lib/storage";
 import type { DraftState } from "@/types/aimbti";
 
@@ -53,6 +55,13 @@ function QaWorkspaceInner() {
       const paramQ = searchParams.get("q");
 
       let next = existing && existing.order.length > 0 ? existing : createEmptyDraft("qa", 10);
+
+      // Self-heal any QA draft that was previously contaminated with built-in demo answers
+      const sanitized = sanitizeDemoPoisonedDraft(next);
+      if (sanitized.cleaned) {
+        next = sanitized.draft;
+        void saveDraft(next);
+      }
 
       // If an older cached draft has zero typed answers, upgrade its question order to the latest balanced battery
       const hasAnyAnswer = Object.values(next.answersByQuestion ?? {}).some(
@@ -305,18 +314,13 @@ function QaWorkspaceInner() {
 
     if (entries.length === 0) return;
 
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem(
-        "lexiprism:pending-run",
-        JSON.stringify({
-          mode: "qa",
-          qaLength: draft.qaLength,
-          entries,
-        })
-      );
-    }
+    const runId = savePendingRun({
+      mode: "qa",
+      qaLength: draft.qaLength,
+      entries,
+    });
     setReviewOpen(false);
-    router.push("/result?run=1");
+    router.push(`/result?run=1&rid=${encodeURIComponent(runId)}`);
   };
 
   const [llmCfg, setLlmCfg] = useState<ReturnType<typeof loadLlmConfig> | null>(null);
@@ -463,17 +467,19 @@ function QaWorkspaceInner() {
             </div>
           </div>
 
-          <h2
-            className="mt-5 mb-0 text-xl font-extrabold leading-snug tracking-tight text-[#0a0b0a] sm:text-2xl"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            {draft.questionTextSnapshots?.[currentQId] || currentQuestion.text}
-          </h2>
-          {currentQuestion.desc && (
-            <p className="mt-2.5 mb-0 rounded border border-[#d8dadd] bg-[#f7f7f7] px-3.5 py-2.5 text-xs leading-relaxed text-[#404040]">
-              {currentQuestion.desc}
-            </p>
-          )}
+          <div key={`${currentIdx}-${currentQId}`} className="sheet-slip-in">
+            <h2
+              className="mt-5 mb-0 text-xl font-extrabold leading-snug tracking-tight text-[#0a0b0a] sm:text-2xl"
+              style={{ fontFamily: "var(--font-display)" }}
+            >
+              {draft.questionTextSnapshots?.[currentQId] || currentQuestion.text}
+            </h2>
+            {currentQuestion.desc && (
+              <p className="mt-2.5 mb-0 rounded border border-[#d8dadd] bg-[#f7f7f7] px-3.5 py-2.5 text-xs leading-relaxed text-[#404040]">
+                {currentQuestion.desc}
+              </p>
+            )}
+          </div>
 
           <div className="mt-5 flex-1">
             <textarea
@@ -516,7 +522,7 @@ function QaWorkspaceInner() {
                 type="button"
                 disabled={currentIdx === 0}
                 onClick={() => setDraft((prev) => ({ ...prev, current: currentIdx - 1 }))}
-                className="inline-flex items-center gap-1 rounded border border-[#c5c7cb] px-3.5 py-2 text-xs font-semibold text-[#404040] hover:border-[#0a0b0a] hover:text-[#0a0b0a] disabled:opacity-35 transition-colors cursor-pointer"
+                className="ink-press inline-flex items-center gap-1 rounded border border-[#c5c7cb] px-3.5 py-2 text-xs font-semibold text-[#404040] hover:border-[#0a0b0a] hover:text-[#0a0b0a] disabled:opacity-35 cursor-pointer"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 上一题
@@ -524,7 +530,7 @@ function QaWorkspaceInner() {
               <button
                 type="button"
                 onClick={handleNext}
-                className="inline-flex items-center gap-1.5 rounded bg-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#f7f7f7] hover:bg-[#242628] transition-colors cursor-pointer"
+                className="ink-press inline-flex items-center gap-1.5 rounded bg-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#f7f7f7] hover:bg-[#242628] cursor-pointer"
               >
                 {currentIdx < draft.order.length - 1 ? (
                   <>

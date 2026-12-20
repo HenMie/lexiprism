@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toPng } from "html-to-image";
@@ -11,7 +12,6 @@ import {
   FileJson,
   Sparkles,
   ChevronDown,
-  ChevronUp,
   Layers,
   AlertCircle,
   CheckCircle2,
@@ -24,14 +24,24 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { BorderlineClarifierCard } from "@/components/BorderlineClarifierCard";
 import { FollowUpChatDrawer } from "@/components/FollowUpChatDrawer";
+import { OpticalReflectionCanvas } from "@/components/OpticalReflectionCanvas";
 import { ResultPosterCard } from "@/components/ResultPosterCard";
 import { SelfReportCalibrationCard } from "@/components/SelfReportCalibrationCard";
 import { StormCondensationOverlay } from "@/components/StormCondensationOverlay";
 import { createDemoReport } from "@/lib/demoReport";
+
+const CognitivePrism3D = dynamic(
+  () => import("@/components/CognitivePrism3D").then((m) => m.CognitivePrism3D),
+  { ssr: false }
+);
+import { useAnimatedNumber } from "@/lib/motion";
 import { encodeSharePayload } from "@/lib/shareCodec";
 import {
+  clearPendingRun,
   getReportById,
+  listReports,
   loadLlmConfig,
+  loadPendingRun,
   saveReport,
   seedDraftFromReport,
 } from "@/lib/storage";
@@ -45,12 +55,6 @@ import type {
   SentenceAttribution,
   StylometricEngineResult,
 } from "@/types/aimbti";
-
-interface PendingRunPayload {
-  mode: AnalysisMode;
-  qaLength?: 5 | 10;
-  entries: Array<{ questionId: number; questionText: string; answer: string }>;
-}
 
 function renderHighlightedText(
   answer: string,
@@ -118,6 +122,7 @@ function ResultWorkspaceInner() {
   const [streamChars, setStreamChars] = useState<number>(0);
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [emptyState, setEmptyState] = useState<boolean>(false);
 
   const [viewedMbti, setViewedMbti] = useState<MbtiCode>("INTP");
   const [activeQIdx, setActiveQIdx] = useState<number>(0);
@@ -130,16 +135,28 @@ function ResultWorkspaceInner() {
   const [stormChars, setStormChars] = useState<string[]>([]);
 
   const posterRef = useRef<HTMLDivElement>(null);
-  const runTriggeredRef = useRef<boolean>(false);
+  const inFlightRunKeyRef = useRef<string | null>(null);
+  const currentReportRef = useRef<FusedReport | null>(null);
+  const viewSeqRef = useRef<number>(0);
 
-  // Load demo, saved ID, or execute live SSE dual-engine run
+  // Load explicit demo, saved ID, live SSE dual-engine run, or user's latest real report.
+  // NEVER silently fall back to built-in demo answers when a live run or saved ID is requested.
   useEffect(() => {
     const isDemo = searchParams.get("demo") === "1";
     const id = searchParams.get("id");
     const run = searchParams.get("run") === "1";
+    const rid = searchParams.get("rid");
 
     if (isDemo) {
+      inFlightRunKeyRef.current = null;
+      viewSeqRef.current += 1;
       const demo = createDemoReport();
+      currentReportRef.current = demo;
+      setEmptyState(false);
+      setIsStreaming(false);
+      setLiveEngine1(null);
+      setPartialEngine2(null);
+      setStreamError(null);
       setReport(demo);
       setViewedMbti(demo.topMbti);
       setActiveQIdx(0);
@@ -148,39 +165,71 @@ function ResultWorkspaceInner() {
     }
 
     if (id) {
+      inFlightRunKeyRef.current = null;
+      // Preserve freshly completed in-memory report when replaceState updates ?id=<finalReport.id>
+      if (currentReportRef.current?.id === id) {
+        setEmptyState(false);
+        setStreamError(null);
+        return;
+      }
+      const mySeq = ++viewSeqRef.current;
+      setEmptyState(false);
+      setIsStreaming(false);
+      setLiveEngine1(null);
+      setPartialEngine2(null);
+      setStreamError(null);
       getReportById(id).then((found) => {
+        if (viewSeqRef.current !== mySeq) return;
         if (found) {
+          currentReportRef.current = found;
           setReport(found);
           setViewedMbti(found.topMbti);
           setActiveQIdx(0);
           setActiveSentenceId(found.engine1.perQuestion[0]?.attributions[0]?.id ?? null);
         } else {
-          setStreamError("没有在本机记录中找到这份报告，可能已被删除。");
+          currentReportRef.current = null;
+          setReport(null);
+          setStreamError("没有在本机记录中找到这份报告，可能已被删除或浏览器清理了本机缓存。");
         }
       });
       return;
     }
 
-    if (run && !runTriggeredRef.current) {
-      runTriggeredRef.current = true;
-      const raw =
-        typeof window !== "undefined"
-          ? window.sessionStorage.getItem("lexiprism:pending-run")
-          : null;
-      if (!raw) {
-        const demo = createDemoReport();
-        setReport(demo);
-        setViewedMbti(demo.topMbti);
+    if (run) {
+      const runKey = rid || "__legacy__";
+      // Critical guard: return early if this exact run is already in flight (StrictMode / searchParams re-emit)
+      if (inFlightRunKeyRef.current === runKey) {
         return;
       }
 
-      let payload: PendingRunPayload;
-      try {
-        payload = JSON.parse(raw) as PendingRunPayload;
-      } catch {
-        setStreamError("待分析文本读取失败，请返回重新提交。");
+      const payload = loadPendingRun(rid);
+      if (!payload || payload.entries.length === 0) {
+        inFlightRunKeyRef.current = null;
+        viewSeqRef.current += 1;
+        currentReportRef.current = null;
+        setReport(null);
+        setLiveEngine1(null);
+        setPartialEngine2(null);
+        setIsStreaming(false);
+        setEmptyState(false);
+        setStreamError(
+          "未找到待分析的作答内容（可能页面刷新或浏览器清空了临时缓存）。你的作答草稿仍保存在本机，请返回测试页重新提交，或在历史记录中查看已保存报告。"
+        );
         return;
       }
+
+      inFlightRunKeyRef.current = runKey;
+      const mySeq = ++viewSeqRef.current;
+
+      // Clear any previous/demo report before streaming user's real answers
+      currentReportRef.current = null;
+      setReport(null);
+      setLiveEngine1(null);
+      setPartialEngine2(null);
+      setEmptyState(false);
+      setStreamError(null);
+      setActiveQIdx(0);
+      setActiveSentenceId(null);
 
       // Extract real user characters for the condensation storm animation
       const joined = payload.entries.map((e) => e.answer).join("");
@@ -188,7 +237,6 @@ function ResultWorkspaceInner() {
       setStormChars(chars);
 
       setIsStreaming(true);
-      setStreamError(null);
       setStreamStage("正在细读你的文字与表达节奏…");
 
       const executeStream = async () => {
@@ -218,6 +266,7 @@ function ResultWorkspaceInner() {
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
+            if (viewSeqRef.current !== mySeq) return;
             buf += decoder.decode(value, { stream: true });
             const blocks = buf.split("\n\n");
             buf = blocks.pop() ?? "";
@@ -233,6 +282,8 @@ function ResultWorkspaceInner() {
               if (!dataStr) continue;
               const parsed = JSON.parse(dataStr);
 
+              if (viewSeqRef.current !== mySeq) return;
+
               if (ev === "stage") {
                 setStreamStage(parsed.message ?? "");
               } else if (ev === "engine1") {
@@ -246,6 +297,7 @@ function ResultWorkspaceInner() {
                 setPartialEngine2(parsed as PartialSemanticStream);
               } else if (ev === "complete") {
                 const finalReport = parsed as FusedReport;
+                currentReportRef.current = finalReport;
                 setPartialEngine2(null);
                 setReport(finalReport);
                 setViewedMbti(finalReport.topMbti);
@@ -254,6 +306,8 @@ function ResultWorkspaceInner() {
                   finalReport.engine1.perQuestion[0]?.attributions[0]?.id ?? null
                 );
                 await saveReport(finalReport);
+                clearPendingRun(payload.runId);
+                inFlightRunKeyRef.current = null;
                 window.history.replaceState(
                   null,
                   "",
@@ -265,9 +319,13 @@ function ResultWorkspaceInner() {
             }
           }
         } catch (err) {
+          if (viewSeqRef.current !== mySeq) return;
+          inFlightRunKeyRef.current = null;
           setStreamError(err instanceof Error ? err.message : "生成报告时出现异常，请稍后重试");
         } finally {
-          setIsStreaming(false);
+          if (viewSeqRef.current === mySeq) {
+            setIsStreaming(false);
+          }
         }
       };
 
@@ -275,11 +333,35 @@ function ResultWorkspaceInner() {
       return;
     }
 
-    // Default fallback if visited directly without query: show demo report
-    const demo = createDemoReport();
-    setReport(demo);
-    setViewedMbti(demo.topMbti);
-    setActiveSentenceId(demo.engine1.perQuestion[0]?.attributions[0]?.id ?? null);
+    // Bare /result (no demo, id, or run): load user's latest real saved report if available;
+    // otherwise show an explicit empty prompt instead of silently injecting fake demo answers.
+    inFlightRunKeyRef.current = null;
+    const mySeq = ++viewSeqRef.current;
+    setIsStreaming(false);
+    setLiveEngine1(null);
+    setPartialEngine2(null);
+    setStreamError(null);
+    listReports().then((all) => {
+      if (viewSeqRef.current !== mySeq) return;
+      const latestReal = all.find((r) => !r.isDemo);
+      if (latestReal) {
+        currentReportRef.current = latestReal;
+        setEmptyState(false);
+        setReport(latestReal);
+        setViewedMbti(latestReal.topMbti);
+        setActiveQIdx(0);
+        setActiveSentenceId(latestReal.engine1.perQuestion[0]?.attributions[0]?.id ?? null);
+        window.history.replaceState(
+          null,
+          "",
+          `/result?id=${encodeURIComponent(latestReal.id)}`
+        );
+      } else {
+        currentReportRef.current = null;
+        setReport(null);
+        setEmptyState(true);
+      }
+    });
   }, [searchParams]);
 
   const activeEngine1 = report?.engine1 ?? liveEngine1;
@@ -296,8 +378,19 @@ function ResultWorkspaceInner() {
 
   const activeProfile = MBTI_PROFILES[viewedMbti];
 
+  const viewedProbTarget =
+    (((report?.fusedProbabilities ?? activeEngine1?.probabilities)?.find(
+      (p) => p.mbti === viewedMbti
+    )?.probability ?? 0) * 100);
+  const animViewedProb = useAnimatedNumber(viewedProbTarget, 440);
+  const animConsensus = useAnimatedNumber(report?.consensusScore ?? 0, 560);
+
   const handleReEdit = async () => {
     if (!report) return;
+    if (report.isDemo) {
+      router.push("/qa");
+      return;
+    }
     await seedDraftFromReport(report);
     router.push(report.mode === "style" ? "/style" : "/qa");
   };
@@ -413,14 +506,24 @@ function ResultWorkspaceInner() {
               <MessageSquare className="h-3.5 w-3.5 shrink-0" />
               继续追问 AI
             </button>
-            <button
-              type="button"
-              onClick={() => void handleReEdit()}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[#c5c7cb] bg-white/80 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-[#0a0b0a] hover:border-[#0a0b0a] cursor-pointer"
-            >
-              <Edit3 className="h-3.5 w-3.5 shrink-0" />
-              修改重测
-            </button>
+            {report.isDemo ? (
+              <Link
+                href="/qa"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[#0a0b0a] bg-white/90 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-[#0a0b0a] no-underline hover:bg-[#0a0b0a] hover:text-[#f7f7f7] transition-colors"
+              >
+                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                开始我的测试
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleReEdit()}
+                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded border border-[#c5c7cb] bg-white/80 px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-[#0a0b0a] hover:border-[#0a0b0a] cursor-pointer"
+              >
+                <Edit3 className="h-3.5 w-3.5 shrink-0" />
+                修改重测
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void handleCopyShareLink()}
@@ -483,7 +586,14 @@ function ResultWorkspaceInner() {
 
           {stormChars.length > 0 && (
             <div className="mt-3 border-t border-[#e5e6e8] pt-2">
-              <StormCondensationOverlay chars={stormChars} active={isStreaming} />
+              <StormCondensationOverlay
+                chars={stormChars}
+                active={isStreaming}
+                streamChars={streamChars}
+                emergingMbti={
+                  partialEngine2?.primaryMbti || liveEngine1?.top3[0]?.mbti
+                }
+              />
             </div>
           )}
         </section>
@@ -495,7 +605,7 @@ function ResultWorkspaceInner() {
           <div>
             <div className="font-bold">加载异常</div>
             <p className="mt-1 mb-0 text-[#404040]">{streamError}</p>
-            <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 href="/qa"
                 className="rounded bg-[#0a0b0a] px-3 py-1.5 font-semibold text-[#f7f7f7] no-underline"
@@ -503,74 +613,91 @@ function ResultWorkspaceInner() {
                 返回哲学简答
               </Link>
               <Link
-                href="/result?demo=1"
-                className="rounded border border-[#0a0b0a] px-3 py-1.5 font-semibold text-[#0a0b0a] no-underline"
+                href="/style"
+                className="rounded border border-[#c5c7cb] bg-white px-3 py-1.5 font-semibold text-[#0a0b0a] no-underline hover:border-[#0a0b0a]"
               >
-                查看示例报告
+                返回文字速测
+              </Link>
+              <Link
+                href="/history"
+                className="rounded border border-[#c5c7cb] bg-white px-3 py-1.5 font-semibold text-[#0a0b0a] no-underline hover:border-[#0a0b0a]"
+              >
+                查看历史记录
               </Link>
             </div>
           </div>
         </div>
       )}
 
+      {emptyState && !activeEngine1 && !streamError && !isStreaming && (
+        <section className="mb-6 rounded-md border border-[#d8dadd] bg-white/85 p-8 text-center">
+          <div className="text-base font-extrabold text-[#0a0b0a]">还没有属于你的性格解析报告</div>
+          <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#595b5e]">
+            回答几道情景思辨简答，或粘贴一段你平时写过的文字，即可生成完整的双引擎性格解析与逐句拆解。
+          </p>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            <Link
+              href="/qa"
+              className="rounded bg-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#f7f7f7] no-underline hover:bg-[#242628]"
+            >
+              开始哲学简答
+            </Link>
+            <Link
+              href="/style"
+              className="rounded border border-[#0a0b0a] bg-white px-4 py-2 text-xs font-semibold text-[#0a0b0a] no-underline hover:bg-[#f7f7f7]"
+            >
+              粘贴文字速测
+            </Link>
+            <Link
+              href="/result?demo=1"
+              className="rounded border border-[#c5c7cb] bg-white px-4 py-2 text-xs font-semibold text-[#404040] no-underline hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
+            >
+              预览示例报告（非本人作答）
+            </Link>
+          </div>
+        </section>
+      )}
+
       {activeEngine1 && (
         <div className="space-y-7">
-          {/* 1. Monumental Portrait Header + Top-3 Switcher + Consensus Strip */}
+          {/* 1. Monumental Portrait Header + Centerpiece 3D Dual-Layer Cognitive Crystal + Top-3 Switcher */}
           <section className="relative overflow-hidden rounded-md border border-[#d8dadd] bg-white/80 p-6 sm:p-8">
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-7">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-center">
+              <div className="lg:col-span-5">
                 <div className="flex flex-wrap items-baseline gap-3">
                   <span
-                    className="text-6xl font-bold leading-none tracking-tight text-[#0a0b0a] sm:text-7xl"
+                    className="inline-flex text-6xl font-bold leading-none tracking-tight text-[#0a0b0a] sm:text-7xl overflow-hidden"
                     style={{ fontFamily: "var(--font-condensed)" }}
                   >
-                    {viewedMbti}
+                    {viewedMbti.split("").map((ch, idx) => (
+                      <span
+                        key={`${idx}-${ch}`}
+                        className="glyph-slot-condense"
+                        style={{ animationDelay: `${idx * 40}ms` }}
+                      >
+                        {ch}
+                      </span>
+                    ))}
                   </span>
                   <span
-                    className="text-3xl font-extrabold tracking-tight text-[#0a0b0a] sm:text-4xl"
+                    key={activeProfile.title}
+                    className="sheet-slip-in text-3xl font-extrabold tracking-tight text-[#0a0b0a] sm:text-4xl"
                     style={{ fontFamily: "var(--font-display)" }}
                   >
                     {activeProfile.title}
                   </span>
                   <span className="text-lg font-bold tabular-nums text-[#595b5e]">
-                    {(
-                      ((report?.fusedProbabilities ?? activeEngine1.probabilities).find(
-                        (p) => p.mbti === viewedMbti
-                      )?.probability ?? 0) * 100
-                    ).toFixed(1)}
-                    %
+                    {animViewedProb.toFixed(1)}%
                   </span>
                 </div>
 
-                {/* Dynamic mirrored water-reflection matching the actual viewed MBTI type */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none select-none overflow-hidden -mt-1 flex items-baseline gap-3"
-                  style={{
-                    height: 28,
-                    transform: "scaleY(-0.55) skewX(-6deg)",
-                    transformOrigin: "top left",
-                    opacity: 0.24,
-                    filter: "blur(0.7px)",
-                    maskImage:
-                      "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.18) 55%, rgba(0,0,0,0) 100%)",
-                    WebkitMaskImage:
-                      "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.18) 55%, rgba(0,0,0,0) 100%)",
-                  }}
-                >
-                  <span
-                    className="text-6xl font-bold leading-none tracking-tight text-[#595b5e] sm:text-7xl"
-                    style={{ fontFamily: "var(--font-condensed)" }}
-                  >
-                    {viewedMbti}
-                  </span>
-                  <span
-                    className="text-3xl font-extrabold tracking-tight text-[#595b5e] sm:text-4xl"
-                    style={{ fontFamily: "var(--font-display)" }}
-                  >
-                    {activeProfile.title}
-                  </span>
-                </div>
+                {/* Live Canvas2D horizontal-scanline optical water-ripple reflection */}
+                <OpticalReflectionCanvas
+                  code={viewedMbti}
+                  title={activeProfile.title}
+                  pulseKey={viewedMbti}
+                  height={38}
+                />
 
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-medium text-[#595b5e]">
                   <span>{activeProfile.nickname}</span>
@@ -607,7 +734,10 @@ function ResultWorkspaceInner() {
                   </p>
                 ) : null}
 
-                <p className="mt-3 mb-0 border-l-2 border-[#0a0b0a] pl-3.5 text-sm font-bold leading-relaxed text-[#0a0b0a]">
+                <p
+                  key={effectiveHeadline}
+                  className="sheet-slip-in mt-3 mb-0 border-l-2 border-[#0a0b0a] pl-3.5 text-sm font-bold leading-relaxed text-[#0a0b0a]"
+                >
                   「{effectiveHeadline}」
                   {isStreaming && partialEngine2?.headline && !report && (
                     <span className="ml-1 inline-block h-3 w-1 animate-pulse bg-[#0a0b0a] align-middle" />
@@ -634,8 +764,22 @@ function ResultWorkspaceInner() {
                 )}
               </div>
 
+              {/* Centerpiece Interactive 3D Dual-Layer Cognitive Ink Prism (Outer=Engine1 Mask, Inner=Engine2 Core) */}
+              <div className="lg:col-span-3 flex flex-col items-center justify-center">
+                <CognitivePrism3D
+                  code={viewedMbti}
+                  stack={activeProfile.stack}
+                  engine1Axis={activeEngine1.axisScores}
+                  engine2Axis={effectiveE2Axis ?? activeEngine1.axisScores}
+                  jungianScores={report?.fusedJungian ?? activeEngine1.jungianScores}
+                  consensusScore={report?.consensusScore ?? 85}
+                  highlightFunction={activeSentence?.dominantFunction ?? null}
+                  variant="report"
+                />
+              </div>
+
               {/* Top-3 Gradient Switcher */}
-              <div className="lg:col-span-5 space-y-2.5">
+              <div className="lg:col-span-4 space-y-2.5">
                 <div className="flex items-center justify-between text-[11px] font-bold text-[#595b5e]">
                   <span>最贴近的三个类型（点击切换）</span>
                   <button
@@ -655,7 +799,7 @@ function ResultWorkspaceInner() {
                         key={item.mbti}
                         type="button"
                         onClick={() => setViewedMbti(item.mbti)}
-                        className={`rounded border p-2.5 text-left transition-colors cursor-pointer ${
+                        className={`ink-press rounded border p-2.5 text-left transition-colors cursor-pointer ${
                           active
                             ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
                             : "border-[#d8dadd] bg-[#f7f7f7] text-[#0a0b0a] hover:border-[#0a0b0a]"
@@ -689,8 +833,9 @@ function ResultWorkspaceInner() {
               <div className="mt-5 flex flex-wrap gap-2 border-t border-[#e5e6e8] pt-4">
                 {activeProfile.danmu.map((line, i) => (
                   <span
-                    key={i}
-                    className="rounded-full border border-[#d8dadd] bg-[#f7f7f7] px-3 py-1 text-[11px] text-[#404040]"
+                    key={`${viewedMbti}-${i}`}
+                    className="evidence-ink-in rounded-full border border-[#d8dadd] bg-[#f7f7f7] px-3 py-1 text-[11px] text-[#404040]"
+                    style={{ animationDelay: `${i * 50}ms` }}
                   >
                     “{line}”
                   </span>
@@ -703,7 +848,7 @@ function ResultWorkspaceInner() {
               <div className="mt-5 grid grid-cols-1 gap-4 rounded-md border border-[#d8dadd] bg-[#f7f7f7]/90 p-4 md:grid-cols-12 md:items-center">
                 <div className="md:col-span-3 flex items-center gap-3">
                   <div className="text-3xl font-extrabold tabular-nums">
-                    {report.consensusScore}%
+                    {Math.round(animConsensus)}%
                   </div>
                   <div className="text-[11px] leading-tight text-[#404040]">
                     <div className="font-bold text-[#0a0b0a]">
@@ -828,25 +973,46 @@ function ResultWorkspaceInner() {
                           className="absolute top-0 bottom-0 w-px bg-[#9fa3a9]"
                           style={{ left: "50%" }}
                         />
+                        {/* Divergence tension bridge when Engine 1 and Engine 2 pull apart */}
+                        {e2Pct !== null && Math.abs(e1Pct - e2Pct) >= 5 && (
+                          <div
+                            aria-hidden="true"
+                            className="absolute top-1/2 -translate-y-1/2 border-t border-dashed border-[#595b5e]"
+                            style={{
+                              left: `${Math.min(e1Pct, e2Pct)}%`,
+                              width: `${Math.abs(e1Pct - e2Pct)}%`,
+                              transition:
+                                "left 520ms cubic-bezier(0.16, 1, 0.3, 1), width 520ms cubic-bezier(0.16, 1, 0.3, 1)",
+                            }}
+                          />
+                        )}
                         <div
                           className="absolute top-0 bottom-0 rounded-full bg-[#0a0b0a]"
                           style={{
                             left: pct >= 50 ? "50%" : `${pct}%`,
                             width: `${Math.abs(pct - 50)}%`,
+                            transition:
+                              "left 480ms cubic-bezier(0.16, 1, 0.3, 1), width 480ms cubic-bezier(0.16, 1, 0.3, 1)",
                           }}
                         />
                         {/* Stylometric marker */}
                         <div
                           title={`文风直觉：${e1Pct}%`}
                           className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0a0b0a] bg-white"
-                          style={{ left: `${e1Pct}%` }}
+                          style={{
+                            left: `${e1Pct}%`,
+                            transition: "left 520ms cubic-bezier(0.16, 1, 0.3, 1)",
+                          }}
                         />
                         {/* Deep semantic marker */}
                         {e2Pct !== null && (
                           <div
                             title={`深度解读：${e2Pct}%`}
                             className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0a0b0a] ring-2 ring-white"
-                            style={{ left: `${e2Pct}%` }}
+                            style={{
+                              left: `${e2Pct}%`,
+                              transition: "left 520ms cubic-bezier(0.16, 1, 0.3, 1)",
+                            }}
                           />
                         )}
                       </div>
@@ -994,7 +1160,8 @@ function ResultWorkspaceInner() {
                     {effectiveEvidence.map((ev, i) => (
                       <div
                         key={i}
-                        className="rounded border border-[#e5e6e8] bg-[#fcfcfb] p-3 text-xs"
+                        className="evidence-ink-in rounded border border-[#e5e6e8] bg-[#fcfcfb] p-3 text-xs"
+                        style={{ animationDelay: `${Math.min(280, i * 60)}ms` }}
                       >
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="rounded bg-[#0a0b0a] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#f7f7f7]">
@@ -1061,8 +1228,12 @@ function ResultWorkspaceInner() {
                         </div>
                         <div className="mt-2 h-1.5 w-full rounded-full bg-[#e2e3e6] overflow-hidden">
                           <div
-                            className="h-full bg-[#0a0b0a]"
-                            style={{ width: `${score}%` }}
+                            className="hero-bar-fill-x origin-left h-full bg-[#0a0b0a]"
+                            style={{
+                              width: `${score}%`,
+                              animationDelay: `${idx * 55}ms`,
+                              transition: "width 520ms cubic-bezier(0.16, 1, 0.3, 1)",
+                            }}
                           />
                         </div>
                         <p className="mt-2 mb-0 text-[11px] leading-relaxed text-[#404040]">
@@ -1099,6 +1270,21 @@ function ResultWorkspaceInner() {
                 </span>
               </div>
             </div>
+
+            {report?.isDemo && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded border border-[#0a0b0a] bg-[#f7f7f7] px-3.5 py-2.5 text-xs text-[#1c1d1e]">
+                <span>
+                  <strong className="text-[#0a0b0a]">示例作答预览：</strong>
+                  下方展示的是系统内置的示例回答，并非你的作答内容。
+                </span>
+                <Link
+                  href="/qa"
+                  className="shrink-0 rounded bg-[#0a0b0a] px-2.5 py-1 text-[11px] font-semibold text-[#f7f7f7] no-underline hover:bg-[#242628]"
+                >
+                  去测测我自己的文字 →
+                </Link>
+              </div>
+            )}
 
             {/* Per-Question Selector (when multiple Q&A answers exist) */}
             {activeEngine1.perQuestion.length > 1 && (
@@ -1168,7 +1354,10 @@ function ResultWorkspaceInner() {
                 <div className="lg:col-span-5 rounded border border-[#d8dadd] bg-[#f7f7f7]/80 p-5">
                   {activeSentence ? (
                     <div className="space-y-4">
-                      <div className="border-b border-[#d8dadd] pb-3">
+                      <div
+                        key={activeSentence.id}
+                        className="sheet-slip-in border-b border-[#d8dadd] pb-3"
+                      >
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="rounded bg-[#0a0b0a] px-2 py-0.5 font-mono text-[11px] font-bold text-[#f7f7f7]">
                             {activeSentence.polarityTowardTop1 === "neutral" &&
@@ -1219,6 +1408,8 @@ function ResultWorkspaceInner() {
                                     left: isPos ? "50%" : `${50 - widthPct}%`,
                                     width: `${widthPct}%`,
                                     backgroundColor: isPos ? "#0a0b0a" : "#8e949b",
+                                    transition:
+                                      "left 380ms cubic-bezier(0.16, 1, 0.3, 1), width 380ms cubic-bezier(0.16, 1, 0.3, 1), background-color 220ms ease",
                                   }}
                                 />
                               </div>
@@ -1250,6 +1441,7 @@ function ResultWorkspaceInner() {
             <button
               type="button"
               onClick={() => setShowAll16((v) => !v)}
+              aria-expanded={showAll16}
               className="flex w-full items-center justify-between text-left cursor-pointer"
             >
               <div>
@@ -1258,52 +1450,58 @@ function ResultWorkspaceInner() {
                   展开浏览你在 16 个类型上的完整占比，点选即可切换查看
                 </p>
               </div>
-              {showAll16 ? (
-                <ChevronUp className="h-4 w-4 text-[#404040]" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-[#404040]" />
-              )}
+              <ChevronDown
+                className={`h-4 w-4 text-[#404040] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                  showAll16 ? "rotate-180" : ""
+                }`}
+              />
             </button>
 
-            {showAll16 && (
-              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#e5e6e8] pt-4 sm:grid-cols-4">
-                {(report?.fusedProbabilities ?? activeEngine1.probabilities).map((row) => {
-                  const p = MBTI_PROFILES[row.mbti];
-                  const isTop = row.mbti === (report?.topMbti ?? activeEngine1.top3[0].mbti);
-                  return (
-                    <button
-                      key={row.mbti}
-                      type="button"
-                      onClick={() => setViewedMbti(row.mbti)}
-                      className={`rounded border p-3 text-left transition-colors cursor-pointer ${
-                        isTop
-                          ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
-                          : "border-[#e5e6e8] bg-[#f7f7f7]/80 text-[#0a0b0a] hover:border-[#0a0b0a]"
-                      }`}
-                    >
-                      <div className="flex items-baseline justify-between tabular-nums">
-                        <span
-                          className="text-base font-extrabold"
-                          style={{ fontFamily: "var(--font-condensed)" }}
-                        >
-                          {row.mbti}
-                        </span>
-                        <span className="text-xs font-bold">
-                          {(row.probability * 100).toFixed(1)}%
-                        </span>
-                      </div>
-                      <div
-                        className={`mt-0.5 text-[11px] ${
-                          isTop ? "text-[#c5c7cb]" : "text-[#595b5e]"
+            <div className="ink-accordion" data-open={showAll16 ? "true" : "false"}>
+              <div>
+                <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#e5e6e8] pt-4 sm:grid-cols-4">
+                  {(report?.fusedProbabilities ?? activeEngine1.probabilities).map((row) => {
+                    const p = MBTI_PROFILES[row.mbti];
+                    const isTop = row.mbti === (report?.topMbti ?? activeEngine1.top3[0].mbti);
+                    const isViewed = row.mbti === viewedMbti;
+                    return (
+                      <button
+                        key={row.mbti}
+                        type="button"
+                        onClick={() => setViewedMbti(row.mbti)}
+                        tabIndex={showAll16 ? 0 : -1}
+                        className={`ink-press rounded border p-3 text-left transition-colors cursor-pointer ${
+                          isViewed
+                            ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
+                            : isTop
+                              ? "border-[#0a0b0a] bg-white text-[#0a0b0a]"
+                              : "border-[#e5e6e8] bg-[#f7f7f7]/80 text-[#0a0b0a] hover:border-[#0a0b0a]"
                         }`}
                       >
-                        {p.title}
-                      </div>
-                    </button>
-                  );
-                })}
+                        <div className="flex items-baseline justify-between tabular-nums">
+                          <span
+                            className="text-base font-extrabold"
+                            style={{ fontFamily: "var(--font-condensed)" }}
+                          >
+                            {row.mbti}
+                          </span>
+                          <span className="text-xs font-bold">
+                            {(row.probability * 100).toFixed(1)}%
+                          </span>
+                        </div>
+                        <div
+                          className={`mt-0.5 text-[11px] ${
+                            isViewed ? "text-[#c5c7cb]" : "text-[#595b5e]"
+                          }`}
+                        >
+                          {p.title}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            )}
+            </div>
           </section>
 
           {/* 6. Self-Report Tri-Way Calibration Mirror */}

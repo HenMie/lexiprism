@@ -1,13 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import { runStylometricEngine } from "@/lib/engine1";
+import { savePendingRun } from "@/lib/storage";
 import { ALL_MBTI_CODES, FUNCTION_META, MBTI_PROFILES } from "@/data/mbtiProfiles";
 import { QUESTION_BANK } from "@/data/questions";
-import type { Temperament } from "@/types/aimbti";
+import { useAnimatedNumber, useInViewOnce } from "@/lib/motion";
+import type { SentenceAttribution, Temperament } from "@/types/aimbti";
+
+const CognitivePrism3D = dynamic(
+  () => import("./CognitivePrism3D").then((m) => m.CognitivePrism3D),
+  { ssr: false }
+);
 
 const SANDBOX_PRESETS = [
   {
@@ -35,10 +43,46 @@ const TEMPERAMENT_GROUPS: Array<{
   { key: "SP", name: "探险家谱系 · SP", desc: "感官敏锐、即时应变与现实直觉" },
 ];
 
+const SPEC_ROWS = [
+  {
+    tag: "不止勾选",
+    title: "用自己的话作答，告别刻板问卷",
+    metric: "自由表达 · 逐句拆解",
+    body: "不必在「非常同意」和「不太同意」之间反复纠结。像平时聊天或写日记那样自然表达，系统会从用词习惯、语气节奏和思考角度里，还原真实的性格底色，并告诉你每一句话如何影响结果。",
+  },
+  {
+    tag: "表里对照",
+    title: "看见表达外壳，也读懂深层思路",
+    metric: "文风直觉 · 荣格八维",
+    body: "把字面上的行文风格，与观点背后的荣格八维认知习惯放在一起对照——既呈现你内外一致的稳定特质，也坦诚捕捉外在语气与真实想法之间的微妙反差。",
+  },
+  {
+    tag: "安静留存",
+    title: "免登录即测，历次记录仅存本机",
+    metric: "免注册 · 隐私归己",
+    body: "打开即可开测，没有账号门槛，也没有次数套路。所有草稿与测试报告都保存在你自己的浏览器里，随时可以回头对比不同阶段的性格变化，或保存精美海报与继续追问。",
+  },
+];
+
+function axisKeyFromFunction(fn: string): "ie" | "ns" | "tf" | "pj" | null {
+  if (fn === "Ni" || fn === "Ne" || fn === "Si" || fn === "Se") return "ns";
+  if (fn === "Ti" || fn === "Te" || fn === "Fi" || fn === "Fe") return "tf";
+  return null;
+}
+
 export function LandingLowerSections() {
   const router = useRouter();
   const [sampleText, setSampleText] = useState(SANDBOX_PRESETS[0].text);
   const [selectedMbti, setSelectedMbti] = useState<(typeof ALL_MBTI_CODES)[number]>("INTP");
+  const [hoveredAttr, setHoveredAttr] = useState<SentenceAttribution | null>(null);
+
+  const sandboxRef = useRef<HTMLElement>(null);
+  const specRef = useRef<HTMLElement>(null);
+  const atlasRef = useRef<HTMLElement>(null);
+
+  const sandboxVis = useInViewOnce(sandboxRef);
+  const specVis = useInViewOnce(specRef);
+  const atlasVis = useInViewOnce(atlasRef);
 
   const liveResult = useMemo(() => {
     const trimmed = sampleText.trim();
@@ -51,16 +95,11 @@ export function LandingLowerSections() {
   const handleLaunchFullAnalysis = () => {
     const trimmed = sampleText.trim();
     if (trimmed.length < 15) return;
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem(
-        "lexiprism:pending-run",
-        JSON.stringify({
-          mode: "style",
-          entries: [{ questionId: -1, questionText: "自由原创文风文本", answer: trimmed }],
-        })
-      );
-    }
-    router.push("/result?run=1");
+    const runId = savePendingRun({
+      mode: "style",
+      entries: [{ questionId: -1, questionText: "自由原创文风文本", answer: trimmed }],
+    });
+    router.push(`/result?run=1&rid=${encodeURIComponent(runId)}`);
   };
 
   const liveTop = liveResult?.top3[0];
@@ -68,11 +107,41 @@ export function LandingLowerSections() {
   const liveAttributions = liveResult?.perQuestion[0]?.attributions ?? [];
   const activeMbtiProfile = MBTI_PROFILES[selectedMbti];
 
+  const animProb = useAnimatedNumber((liveTop?.probability ?? 0) * 100, 420);
+  const animIe = useAnimatedNumber(
+    liveResult ? ((liveResult.axisScores.ie + 1) / 2) * 100 : 50,
+    420
+  );
+  const animNs = useAnimatedNumber(
+    liveResult ? ((liveResult.axisScores.ns + 1) / 2) * 100 : 50,
+    420
+  );
+  const animTf = useAnimatedNumber(
+    liveResult ? ((liveResult.axisScores.tf + 1) / 2) * 100 : 50,
+    420
+  );
+  const animPj = useAnimatedNumber(
+    liveResult ? ((liveResult.axisScores.pj + 1) / 2) * 100 : 50,
+    420
+  );
+
+  const hoveredAxisKey = hoveredAttr ? axisKeyFromFunction(hoveredAttr.dominantFunction) : null;
+
+  const sandboxState = !sandboxVis.ready ? undefined : sandboxVis.revealed ? "visible" : "waiting";
+  const specState = !specVis.ready ? undefined : specVis.revealed ? "visible" : "waiting";
+  const atlasState = !atlasVis.ready ? undefined : atlasVis.revealed ? "visible" : "waiting";
+
   return (
     <div className="border-t border-[#d8dadd] text-[#0a0b0a]">
-      {/* Section 2: Live Stylometry Sandbox — Edge-to-edge matte paper hairline grammar (no rounded cards, no uppercase eyebrows) */}
-      <section className="mx-auto max-w-[1344px] px-5 py-14 sm:px-10 lg:px-14">
-        <div className="flex flex-col gap-4 border-b border-[#d8dadd] pb-5 md:flex-row md:items-end md:justify-between">
+      {/* Section 2: Live Stylometry Sandbox — Edge-to-edge matte paper hairline grammar */}
+      <section
+        ref={sandboxRef}
+        className="mx-auto max-w-[1344px] px-5 py-14 sm:px-10 lg:px-14"
+      >
+        <div
+          data-state={sandboxState}
+          className="arch-reveal flex flex-col gap-4 pb-5 md:flex-row md:items-end md:justify-between"
+        >
           <div>
             <h2
               className="m-0 text-2xl font-extrabold tracking-tight sm:text-3xl"
@@ -85,18 +154,33 @@ export function LandingLowerSections() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {SANDBOX_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                onClick={() => setSampleText(preset.text)}
-                className="rounded-full border border-[#c5c7cb] px-3 py-1 text-xs font-medium text-[#404040] hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors cursor-pointer bg-transparent"
-              >
-                {preset.label}
-              </button>
-            ))}
+            {SANDBOX_PRESETS.map((preset) => {
+              const isCurrent = sampleText.trim() === preset.text.trim();
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  onClick={() => {
+                    setSampleText(preset.text);
+                    setHoveredAttr(null);
+                  }}
+                  className={`ink-press rounded-full border px-3 py-1 text-xs font-medium transition-colors cursor-pointer ${
+                    isCurrent
+                      ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
+                      : "border-[#c5c7cb] bg-transparent text-[#404040] hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
         </div>
+        <div
+          aria-hidden="true"
+          data-state={sandboxState}
+          className="arch-hairline-draw h-px w-full bg-[#d8dadd]"
+        />
 
         <div className="grid grid-cols-1 divide-y divide-[#d8dadd] border-b border-[#d8dadd] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           {/* Input & live LOSO stream */}
@@ -111,39 +195,58 @@ export function LandingLowerSections() {
               rows={4}
               maxLength={800}
               placeholder="随便写两三句最近真实的想法、感受或吐槽……"
-              className="w-full resize-y border border-[#c5c7cb] bg-[#fcfcfb] p-4 text-sm leading-7 text-[#0a0b0a] focus:border-[#0a0b0a] focus:outline-none"
+              className="w-full resize-y border border-[#c5c7cb] bg-[#fcfcfb] p-4 text-sm leading-7 text-[#0a0b0a] transition-colors duration-200 focus:border-[#0a0b0a] focus:bg-white focus:outline-none"
             />
 
-            {/* Live exact-offset sentence attribution strip */}
+            {/* Live exact-offset sentence attribution strip with hover axis resonance */}
             {liveAttributions.length > 0 && (
               <div className="mt-5 border-t border-[#d8dadd] pt-4">
                 <div className="mb-2 flex flex-col gap-1 text-xs text-[#595b5e] sm:flex-row sm:items-center sm:justify-between">
-                  <span className="font-bold text-[#0a0b0a]">
-                    逐句倾向预览
-                  </span>
-                  <span>实线下划线 = 支持当前类型 · 虚线 = 偏向其他类型</span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-[#0a0b0a]">逐句倾向预览</span>
+                    {hoveredAttr && (
+                      <span
+                        key={hoveredAttr.id}
+                        className="evidence-ink-in inline-flex items-center gap-1 rounded bg-[#0a0b0a] px-1.5 py-0.5 text-[10px] font-semibold text-[#f7f7f7]"
+                      >
+                        <span>{hoveredAttr.dominantFunction}</span>
+                        <span>·</span>
+                        <span>{hoveredAttr.rationaleTag}</span>
+                        <span>→ {hoveredAttr.dominantMbti}</span>
+                      </span>
+                    )}
+                  </div>
+                  <span>悬停任意一句查看单句拉动 · 实线支持 / 虚线分流</span>
                 </div>
-                <div className="text-sm leading-8 text-[#1c1d1e]">
+                <div
+                  className="text-sm leading-8 text-[#1c1d1e]"
+                  onMouseLeave={() => setHoveredAttr(null)}
+                >
                   {liveAttributions.map((attr) => {
                     const isSupport = attr.polarityTowardTop1 === "support";
                     const isOppose = attr.polarityTowardTop1 === "oppose";
-                    const bgAlpha = Math.round(attr.strength * 14);
+                    const isHovered = hoveredAttr?.id === attr.id;
+                    const bgAlpha = Math.round(attr.strength * 14) + (isHovered ? 8 : 0);
                     return (
                       <span
                         key={attr.id}
+                        onMouseEnter={() => setHoveredAttr(attr)}
                         title={`${attr.dominantFunction} · ${attr.rationaleTag} (推向 ${attr.dominantMbti})`}
-                        className="mr-1 inline px-0.5 py-0.5 transition-colors"
+                        className="mr-1 inline rounded-[2px] px-0.5 py-0.5 transition-all duration-200 cursor-default"
                         style={{
                           backgroundColor: isSupport
                             ? `rgba(10, 11, 10, ${bgAlpha / 100})`
                             : isOppose
                               ? `rgba(89, 91, 94, ${bgAlpha / 100})`
-                              : "transparent",
+                              : isHovered
+                                ? "rgba(10, 11, 10, 0.06)"
+                                : "transparent",
                           borderBottom: isSupport
                             ? "1.5px solid #0a0b0a"
                             : isOppose
                               ? "1.5px dashed #595b5e"
                               : "1px solid transparent",
+                          boxShadow: isHovered ? "0 0 0 1px rgba(10, 11, 10, 0.45)" : "none",
                         }}
                       >
                         {attr.sentence}
@@ -165,7 +268,7 @@ export function LandingLowerSections() {
                 type="button"
                 disabled={sampleText.trim().length < 15}
                 onClick={handleLaunchFullAnalysis}
-                className="inline-flex items-center gap-1.5 rounded bg-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#f7f7f7] hover:bg-[#242628] disabled:opacity-40 transition-colors cursor-pointer"
+                className="ink-press inline-flex items-center gap-1.5 rounded bg-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#f7f7f7] hover:bg-[#242628] disabled:opacity-40 cursor-pointer"
               >
                 用这段文字生成完整报告
                 <ArrowUpRight className="h-3.5 w-3.5" />
@@ -173,7 +276,7 @@ export function LandingLowerSections() {
             </div>
           </div>
 
-          {/* Live readout on clean matte paper */}
+          {/* Live Ink-Seismograph Readout on clean matte paper */}
           <div className="lg:col-span-5 py-6 lg:pl-8 flex flex-col justify-between">
             {liveResult && liveTop && liveProfile ? (
               <div className="space-y-5">
@@ -186,19 +289,30 @@ export function LandingLowerSections() {
                     </div>
                     <div className="mt-1 flex items-baseline gap-2.5">
                       <span
-                        className="text-3xl font-bold tracking-tight"
+                        className="inline-flex text-3xl font-bold tracking-tight overflow-hidden"
                         style={{ fontFamily: "var(--font-condensed)" }}
                       >
-                        {liveTop.mbti}
+                        {liveTop.mbti.split("").map((ch, idx) => (
+                          <span
+                            key={`${idx}-${ch}`}
+                            className="glyph-slot-condense"
+                            style={{ animationDelay: `${idx * 35}ms` }}
+                          >
+                            {ch}
+                          </span>
+                        ))}
                       </span>
-                      <span className="text-lg font-extrabold text-[#0a0b0a]">
+                      <span
+                        key={liveProfile.title}
+                        className="sheet-slip-in text-lg font-extrabold text-[#0a0b0a]"
+                      >
                         {liveProfile.title}
                       </span>
                     </div>
                   </div>
                   <div className="text-right tabular-nums">
                     <div className="text-xl font-extrabold">
-                      {(liveTop.probability * 100).toFixed(1)}%
+                      {animProb.toFixed(1)}%
                     </div>
                     <div className="text-xs text-[#595b5e]">当前匹配度</div>
                   </div>
@@ -207,21 +321,28 @@ export function LandingLowerSections() {
                 <div className="space-y-3">
                   {(
                     [
-                      { key: "ie", left: "I 内倾", right: "E 外倾", val: liveResult.axisScores.ie },
-                      { key: "ns", left: "S 实感", right: "N 直觉", val: liveResult.axisScores.ns },
-                      { key: "tf", left: "F 情感", right: "T 思考", val: liveResult.axisScores.tf },
-                      { key: "pj", left: "P 感知", right: "J 判断", val: liveResult.axisScores.pj },
+                      { key: "ie", left: "I 内倾", right: "E 外倾", pct: animIe },
+                      { key: "ns", left: "S 实感", right: "N 直觉", pct: animNs },
+                      { key: "tf", left: "F 情感", right: "T 思考", pct: animTf },
+                      { key: "pj", left: "P 感知", right: "J 判断", pct: animPj },
                     ] as const
                   ).map((axis) => {
-                    const pct = Math.round(((axis.val + 1) / 2) * 100);
+                    const rounded = Math.round(axis.pct);
+                    const isResonating = hoveredAxisKey === axis.key;
                     return (
-                      <div key={axis.key} className="space-y-1">
+                      <div
+                        key={axis.key}
+                        className="space-y-1 transition-opacity duration-200"
+                        style={{
+                          opacity: hoveredAxisKey && !isResonating ? 0.58 : 1,
+                        }}
+                      >
                         <div className="flex justify-between text-xs font-semibold tabular-nums">
-                          <span className={pct < 50 ? "text-[#0a0b0a]" : "text-[#595b5e]"}>
-                            {axis.left} {100 - pct}%
+                          <span className={rounded < 50 ? "text-[#0a0b0a]" : "text-[#595b5e]"}>
+                            {axis.left} {100 - rounded}%
                           </span>
-                          <span className={pct >= 50 ? "text-[#0a0b0a]" : "text-[#595b5e]"}>
-                            {pct}% {axis.right}
+                          <span className={rounded >= 50 ? "text-[#0a0b0a]" : "text-[#595b5e]"}>
+                            {rounded}% {axis.right}
                           </span>
                         </div>
                         <div className="relative h-1.5 w-full rounded-full bg-[#e2e3e6]">
@@ -230,10 +351,23 @@ export function LandingLowerSections() {
                             style={{ left: "50%" }}
                           />
                           <div
-                            className="absolute top-0 bottom-0 rounded-full bg-[#0a0b0a] transition-all duration-200"
+                            className="absolute top-0 bottom-0 rounded-full bg-[#0a0b0a]"
                             style={{
-                              left: pct >= 50 ? "50%" : `${pct}%`,
-                              width: `${Math.abs(pct - 50)}%`,
+                              left: axis.pct >= 50 ? "50%" : `${axis.pct}%`,
+                              width: `${Math.abs(axis.pct - 50)}%`,
+                              transition:
+                                "left 340ms cubic-bezier(0.16, 1, 0.3, 1), width 340ms cubic-bezier(0.16, 1, 0.3, 1)",
+                            }}
+                          />
+                          {/* Vernier precision marker dot */}
+                          <div
+                            aria-hidden="true"
+                            className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#0a0b0a] bg-[#f7f7f7]"
+                            style={{
+                              left: `${axis.pct}%`,
+                              transform: `translate(-50%, -50%) scale(${isResonating ? 1.35 : 1})`,
+                              transition:
+                                "left 340ms cubic-bezier(0.16, 1, 0.3, 1), transform 220ms cubic-bezier(0.16, 1, 0.3, 1)",
                             }}
                           />
                         </div>
@@ -244,10 +378,14 @@ export function LandingLowerSections() {
 
                 <div className="flex flex-wrap items-center gap-2 pt-2 text-xs tabular-nums">
                   <span className="text-[#595b5e]">相近类型：</span>
-                  {liveResult.top3.map((item) => (
+                  {liveResult.top3.map((item, idx) => (
                     <span
                       key={item.mbti}
-                      className="rounded-full border border-[#c5c7cb] px-2.5 py-0.5 font-semibold"
+                      className={`rounded-full border px-2.5 py-0.5 font-semibold transition-colors duration-200 ${
+                        idx === 0
+                          ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
+                          : "border-[#c5c7cb] text-[#0a0b0a]"
+                      }`}
                     >
                       {item.mbti} {(item.probability * 100).toFixed(1)}%
                     </span>
@@ -263,34 +401,25 @@ export function LandingLowerSections() {
         </div>
       </section>
 
-      {/* Section 3: Product Value Proposition — Matte-Paper Hairline Spec Table */}
-      <section className="mx-auto max-w-[1344px] px-5 py-12 sm:px-10 lg:px-14">
-        <div className="grid grid-cols-1 border-y border-[#d8dadd] divide-y divide-[#d8dadd]">
-          {[
-            {
-              tag: "不止勾选",
-              title: "用自己的话作答，告别刻板问卷",
-              metric: "自由表达 · 逐句拆解",
-              body: "不必在「非常同意」和「不太同意」之间反复纠结。像平时聊天或写日记那样自然表达，系统会从用词习惯、语气节奏和思考角度里，还原真实的性格底色，并告诉你每一句话如何影响结果。",
-            },
-            {
-              tag: "表里对照",
-              title: "看见表达外壳，也读懂深层思路",
-              metric: "文风直觉 · 荣格八维",
-              body: "把字面上的行文风格，与观点背后的荣格八维认知习惯放在一起对照——既呈现你内外一致的稳定特质，也坦诚捕捉外在语气与真实想法之间的微妙反差。",
-            },
-            {
-              tag: "安静留存",
-              title: "免登录即测，历次记录仅存本机",
-              metric: "免注册 · 隐私归己",
-              body: "打开即可开测，没有账号门槛，也没有次数套路。所有草稿与测试报告都保存在你自己的浏览器里，随时可以回头对比不同阶段的性格变化，或保存精美海报与继续追问。",
-            },
-          ].map((row) => (
+      {/* Section 3: Product Value Proposition — Matte-Paper Hairline Spec Table with ruling-pen draws */}
+      <section
+        ref={specRef}
+        className="mx-auto max-w-[1344px] px-5 py-12 sm:px-10 lg:px-14"
+      >
+        <div
+          aria-hidden="true"
+          data-state={specState}
+          className="arch-hairline-draw h-px w-full bg-[#d8dadd]"
+        />
+        <div className="divide-y divide-[#d8dadd] border-b border-[#d8dadd]">
+          {SPEC_ROWS.map((row, idx) => (
             <div
               key={row.tag}
-              className="grid grid-cols-1 gap-3 py-6 md:grid-cols-12 md:items-baseline"
+              data-state={specState}
+              className="arch-reveal group grid grid-cols-1 gap-3 py-6 md:grid-cols-12 md:items-baseline"
+              style={{ transitionDelay: `${idx * 85}ms` }}
             >
-              <div className="md:col-span-1 xl:col-span-2 whitespace-nowrap text-xs font-bold text-[#595b5e]">
+              <div className="md:col-span-1 xl:col-span-2 whitespace-nowrap text-xs font-bold text-[#595b5e] transition-colors duration-200 group-hover:text-[#0a0b0a]">
                 {row.tag}
               </div>
               <h3 className="m-0 md:col-span-4 xl:col-span-3 text-base xl:text-lg font-extrabold tracking-tight text-[#0a0b0a]">
@@ -307,9 +436,15 @@ export function LandingLowerSections() {
         </div>
       </section>
 
-      {/* Section 4: 16-Type Temperament Atlas — Flat Hairline Matrix */}
-      <section className="mx-auto max-w-[1344px] px-5 py-14 sm:px-10 lg:px-14">
-        <div className="flex flex-col gap-4 border-b border-[#d8dadd] pb-5 md:flex-row md:items-end md:justify-between">
+      {/* Section 4: 16-Type Temperament Atlas — Flat Hairline Matrix + Morphing Cognitive Prism */}
+      <section
+        ref={atlasRef}
+        className="mx-auto max-w-[1344px] px-5 py-14 sm:px-10 lg:px-14"
+      >
+        <div
+          data-state={atlasState}
+          className="arch-reveal flex flex-col gap-4 pb-5 md:flex-row md:items-end md:justify-between"
+        >
           <div>
             <h2
               className="m-0 text-2xl font-extrabold tracking-tight sm:text-3xl"
@@ -318,25 +453,30 @@ export function LandingLowerSections() {
               十六种性格的表达气质
             </h2>
             <p className="mt-1.5 mb-0 text-xs text-[#595b5e]">
-              点选任意类型，看看他们常见的表达习惯与荣格核心功能。
+              点选任意类型，观察右侧认知几何棱镜的实时变形、表达习惯与荣格核心功能。
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
             <Link
               href="/result?demo=1"
-              className="inline-flex items-center gap-1.5 rounded border border-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#0a0b0a] no-underline hover:bg-[#0a0b0a] hover:text-[#f7f7f7] transition-colors"
+              className="cta-ink-flood ink-press relative inline-flex items-center gap-1.5 overflow-hidden rounded border border-[#0a0b0a] px-4 py-2 text-xs font-semibold text-[#0a0b0a] no-underline"
             >
-              查看示例报告
+              <span className="relative z-10">查看示例报告</span>
             </Link>
             <Link
               href="/bank"
-              className="inline-flex items-center gap-1.5 rounded border border-[#c5c7cb] px-4 py-2 text-xs font-semibold text-[#404040] no-underline hover:border-[#0a0b0a] hover:text-[#0a0b0a] transition-colors"
+              className="ink-press inline-flex items-center gap-1.5 rounded border border-[#c5c7cb] px-4 py-2 text-xs font-semibold text-[#404040] no-underline hover:border-[#0a0b0a] hover:text-[#0a0b0a]"
             >
               浏览 {QUESTION_BANK.length} 道情景思辨题
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
           </div>
         </div>
+        <div
+          aria-hidden="true"
+          data-state={atlasState}
+          className="arch-hairline-draw h-px w-full bg-[#d8dadd]"
+        />
 
         <div className="grid grid-cols-1 divide-y divide-[#d8dadd] border-b border-[#d8dadd] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
           <div className="lg:col-span-7 grid grid-cols-1 divide-y divide-[#d8dadd] sm:grid-cols-2 sm:divide-x">
@@ -357,7 +497,7 @@ export function LandingLowerSections() {
                           key={code}
                           type="button"
                           onClick={() => setSelectedMbti(code)}
-                          className={`flex items-baseline justify-between border px-2.5 py-2 text-left transition-colors cursor-pointer ${
+                          className={`ink-press flex items-baseline justify-between border px-2.5 py-2 text-left transition-colors duration-200 cursor-pointer ${
                             active
                               ? "border-[#0a0b0a] bg-[#0a0b0a] text-[#f7f7f7]"
                               : "border-[#d8dadd] bg-transparent text-[#0a0b0a] hover:border-[#0a0b0a]"
@@ -370,7 +510,7 @@ export function LandingLowerSections() {
                             {code}
                           </span>
                           <span
-                            className={`text-xs ${
+                            className={`text-xs transition-colors duration-200 ${
                               active ? "text-[#d8dadd]" : "text-[#595b5e]"
                             }`}
                           >
@@ -385,47 +525,86 @@ export function LandingLowerSections() {
             })}
           </div>
 
-          {/* Selected Type Architectural Detail Panel */}
+          {/* Selected Type Architectural Detail Panel with Live Morphing Cognitive Prism */}
           <div className="lg:col-span-5 p-6 lg:p-8 flex flex-col justify-between">
             <div>
-              <div className="flex items-baseline justify-between border-b border-[#d8dadd] pb-4">
-                <div className="flex items-baseline gap-2.5">
-                  <span
-                    className="text-4xl font-bold tracking-tight"
-                    style={{ fontFamily: "var(--font-condensed)" }}
-                  >
-                    {activeMbtiProfile.code}
-                  </span>
-                  <span className="text-xl font-extrabold">{activeMbtiProfile.title}</span>
+              <div className="flex items-center justify-between gap-4 border-b border-[#d8dadd] pb-4">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-2.5">
+                    <span
+                      className="inline-flex text-4xl font-bold tracking-tight overflow-hidden"
+                      style={{ fontFamily: "var(--font-condensed)" }}
+                    >
+                      {activeMbtiProfile.code.split("").map((ch, idx) => (
+                        <span
+                          key={`${idx}-${ch}`}
+                          className="glyph-slot-condense"
+                          style={{ animationDelay: `${idx * 35}ms` }}
+                        >
+                          {ch}
+                        </span>
+                      ))}
+                    </span>
+                    <span
+                      key={activeMbtiProfile.title}
+                      className="sheet-slip-in text-xl font-extrabold"
+                    >
+                      {activeMbtiProfile.title}
+                    </span>
+                  </div>
+                  <div className="mt-2">
+                    <span className="inline-block rounded-full border border-[#c5c7cb] px-2.5 py-0.5 text-xs font-semibold text-[#404040]">
+                      {activeMbtiProfile.nickname}
+                    </span>
+                  </div>
                 </div>
-                <span className="rounded-full border border-[#c5c7cb] px-2.5 py-0.5 text-xs font-semibold text-[#404040]">
-                  {activeMbtiProfile.nickname}
-                </span>
+
+                {/* Interactive draggable 3D monochrome cognitive ink crystal (falls back to 2D SVG) */}
+                <CognitivePrism3D
+                  code={activeMbtiProfile.code}
+                  stack={activeMbtiProfile.stack}
+                  variant="atlas"
+                />
               </div>
 
-              <p className="mt-4 text-sm font-bold leading-relaxed text-[#0a0b0a]">
-                「{activeMbtiProfile.oneLiner}」
-              </p>
-              <p className="mt-2 text-xs leading-6 text-[#404040]">
-                {activeMbtiProfile.writingSignature}
-              </p>
+              <div key={activeMbtiProfile.code} className="sheet-slip-in">
+                <p className="mt-4 text-sm font-bold leading-relaxed text-[#0a0b0a]">
+                  「{activeMbtiProfile.oneLiner}」
+                </p>
+                <p className="mt-2 text-xs leading-6 text-[#404040]">
+                  {activeMbtiProfile.writingSignature}
+                </p>
 
-              <div className="mt-5">
-                <div className="text-xs font-bold text-[#595b5e] mb-2.5">
-                  核心认知功能
-                </div>
-                <div className="grid grid-cols-4 border border-[#d8dadd] divide-x divide-[#d8dadd]">
-                  {activeMbtiProfile.stack.map((fn, idx) => (
-                    <div key={fn} className="p-2.5 text-center">
-                      <div className="text-[11px] text-[#595b5e]">
-                        {["主导", "辅助", "第三", "劣势"][idx]}
+                <div className="mt-5">
+                  <div className="text-xs font-bold text-[#595b5e] mb-2.5">
+                    核心认知功能
+                  </div>
+                  <div className="grid grid-cols-4 border border-[#d8dadd] divide-x divide-[#d8dadd]">
+                    {activeMbtiProfile.stack.map((fn, idx) => (
+                      <div
+                        key={fn}
+                        className="evidence-ink-in p-2.5 text-center"
+                        style={{ animationDelay: `${idx * 45}ms` }}
+                      >
+                        <div className="text-[11px] text-[#595b5e]">
+                          {["主导", "辅助", "第三", "劣势"][idx]}
+                        </div>
+                        <div className="mt-0.5 text-sm font-extrabold">{fn}</div>
+                        <div className="text-[11px] text-[#404040]">
+                          {FUNCTION_META[fn].cnName}
+                        </div>
+                        <div className="mt-2 h-[2px] w-full bg-[#e5e6e8] overflow-hidden">
+                          <div
+                            className="hero-bar-fill-x h-full bg-[#0a0b0a] origin-left"
+                            style={{
+                              width: `${[92, 74, 52, 34][idx]}%`,
+                              animationDelay: `${100 + idx * 55}ms`,
+                            }}
+                          />
+                        </div>
                       </div>
-                      <div className="mt-0.5 text-sm font-extrabold">{fn}</div>
-                      <div className="text-[11px] text-[#404040]">
-                        {FUNCTION_META[fn].cnName}
-                      </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -433,15 +612,15 @@ export function LandingLowerSections() {
             <div className="mt-6 flex items-center gap-2.5 pt-5 border-t border-[#d8dadd]">
               <Link
                 href="/qa?len=5"
-                className="flex-1 rounded bg-[#0a0b0a] py-2.5 text-center text-xs font-semibold text-[#f7f7f7] no-underline hover:bg-[#242628] transition-colors"
+                className="ink-press flex-1 rounded bg-[#0a0b0a] py-2.5 text-center text-xs font-semibold text-[#f7f7f7] no-underline hover:bg-[#242628]"
               >
                 5 题快速测
               </Link>
               <Link
                 href="/qa"
-                className="flex-1 rounded border border-[#0a0b0a] py-2.5 text-center text-xs font-semibold text-[#0a0b0a] no-underline hover:bg-[#0a0b0a] hover:text-[#f7f7f7] transition-colors"
+                className="cta-ink-flood ink-press relative flex-1 overflow-hidden rounded border border-[#0a0b0a] py-2.5 text-center text-xs font-semibold text-[#0a0b0a] no-underline"
               >
-                10 题完整测
+                <span className="relative z-10">10 题完整测</span>
               </Link>
             </div>
           </div>

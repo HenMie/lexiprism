@@ -110,6 +110,14 @@ const DEMO_ENGINE2: SemanticEngineResult = {
   filteredEvidenceCount: 0,
 };
 
+export function isDemoSeededAnswer(questionId: number, answer: string): boolean {
+  const trimmed = answer.trim();
+  if (!trimmed) return false;
+  return DEMO_ENTRIES.some(
+    (entry) => entry.questionId === questionId && entry.answer.trim() === trimmed
+  );
+}
+
 export function createDemoReport(): FusedReport {
   const engine1 = runStylometricEngine(DEMO_ENTRIES);
   const fusion = fuseDualEngines(

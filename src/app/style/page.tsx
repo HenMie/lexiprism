@@ -7,7 +7,8 @@ import { AppShell } from "@/components/AppShell";
 import { STYLE_MAX_LEN, STYLE_MIN_LEN } from "@/data/questions";
 import { runStylometricEngine } from "@/lib/engine1";
 import { MBTI_PROFILES } from "@/data/mbtiProfiles";
-import { createEmptyDraft, loadDraft, saveDraft } from "@/lib/storage";
+import { useAnimatedNumber } from "@/lib/motion";
+import { createEmptyDraft, loadDraft, saveDraft, savePendingRun } from "@/lib/storage";
 
 const STYLE_SAMPLES = [
   {
@@ -55,19 +56,19 @@ export default function StylePage() {
     ]);
   }, [text]);
 
+  const animPreviewProb = useAnimatedNumber(
+    preview ? preview.top3[0].probability * 100 : 0,
+    380
+  );
+
   const handleSubmit = () => {
     const trimmed = text.trim();
     if (trimmed.length < STYLE_MIN_LEN) return;
-    if (typeof window !== "undefined") {
-      window.sessionStorage.setItem(
-        "lexiprism:pending-run",
-        JSON.stringify({
-          mode: "style",
-          entries: [{ questionId: -1, questionText: "自由原创文风文本", answer: trimmed }],
-        })
-      );
-    }
-    router.push("/result?run=1");
+    const runId = savePendingRun({
+      mode: "style",
+      entries: [{ questionId: -1, questionText: "自由原创文风文本", answer: trimmed }],
+    });
+    router.push(`/result?run=1&rid=${encodeURIComponent(runId)}`);
   };
 
   return (
@@ -116,7 +117,7 @@ export default function StylePage() {
               type="button"
               disabled={text.trim().length < STYLE_MIN_LEN}
               onClick={handleSubmit}
-              className="inline-flex items-center gap-1.5 rounded bg-[#0a0b0a] px-5 py-2.5 text-xs font-semibold text-[#f7f7f7] hover:bg-[#242628] disabled:opacity-40 transition-colors cursor-pointer"
+              className="ink-press inline-flex items-center gap-1.5 rounded bg-[#0a0b0a] px-5 py-2.5 text-xs font-semibold text-[#f7f7f7] hover:bg-[#242628] disabled:opacity-40 cursor-pointer"
             >
               <Send className="h-3.5 w-3.5" />
               生成性格报告
@@ -156,19 +157,30 @@ export default function StylePage() {
             {preview ? (
               <div className="mt-3 space-y-3">
                 <div className="flex items-baseline justify-between">
-                  <div>
+                  <div className="flex items-baseline">
                     <span
-                      className="text-2xl font-bold"
+                      className="inline-flex text-2xl font-bold overflow-hidden"
                       style={{ fontFamily: "var(--font-condensed)" }}
                     >
-                      {preview.top3[0].mbti}
+                      {preview.top3[0].mbti.split("").map((ch, idx) => (
+                        <span
+                          key={`${idx}-${ch}`}
+                          className="glyph-slot-condense"
+                          style={{ animationDelay: `${idx * 35}ms` }}
+                        >
+                          {ch}
+                        </span>
+                      ))}
                     </span>
-                    <span className="ml-2 text-sm font-bold">
+                    <span
+                      key={preview.top3[0].mbti}
+                      className="sheet-slip-in ml-2 text-sm font-bold"
+                    >
                       {MBTI_PROFILES[preview.top3[0].mbti].title}
                     </span>
                   </div>
                   <span className="text-sm font-bold tabular-nums">
-                    {(preview.top3[0].probability * 100).toFixed(1)}%
+                    {animPreviewProb.toFixed(1)}%
                   </span>
                 </div>
                 <p className="m-0 text-[11px] leading-relaxed text-[#404040]">

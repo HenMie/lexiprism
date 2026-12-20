@@ -266,28 +266,288 @@ body {
   background-size: 31.25cqw 35.714cqw;
 }
 
+/* ============================================================================
+   Authored Motion Language: "Typography as Weather on Matte Paper"
+   Exponential ease-out arrivals, faster crisp exits, zero layout thrash
+   ============================================================================ */
+
+@keyframes heroRuleDrawX {
+  from {
+    transform: scaleX(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes heroDisplayPressTop {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 26% 0);
+    transform: translateY(10px) scaleY(1.06);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scaleY(1.06);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroDisplayPressBottom {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 26% 0);
+    transform: translateY(12px) scaleY(1.06);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: translateY(0) scaleY(1.06);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroStormUnfurl {
+  from {
+    opacity: 0;
+    clip-path: inset(0 72% 0 0);
+    transform: translateX(-14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes heroCopySettle {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroReflectionCondense {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes heroBarRise {
+  from {
+    transform: scaleY(0.08);
+    opacity: 0.25;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes heroBarFillX {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes waterPlateBreathe {
+  0%,
+  100% {
+    transform: translateX(0) scaleY(1);
+    opacity: 0.96;
+  }
+  50% {
+    transform: translateX(2px) scaleY(1.025);
+    opacity: 0.86;
+  }
+}
+
+@keyframes inkBeaconPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(10, 11, 10, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgba(10, 11, 10, 0);
+  }
+}
+
+@keyframes glyphSlotCondense {
+  0% {
+    opacity: 0;
+    transform: translateY(42%) scaleY(0.84);
+    filter: blur(2.5px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes sheetSlipIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    clip-path: inset(0 0 10% 0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes evidenceInkIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hero-enter-rule-x {
+  transform-origin: left center;
+  animation: heroRuleDrawX 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.hero-enter-display-top {
+  animation: heroDisplayPressTop 720ms cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
+}
+
+.hero-enter-display-bottom {
+  animation: heroDisplayPressBottom 760ms cubic-bezier(0.16, 1, 0.3, 1) 130ms backwards;
+}
+
+.hero-enter-storm-plate {
+  transform-origin: left center;
+  animation: heroStormUnfurl 900ms cubic-bezier(0.16, 1, 0.3, 1) 180ms backwards;
+}
+
+.hero-enter-copy {
+  animation: heroCopySettle 580ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.hero-enter-reflection {
+  animation: heroReflectionCondense 760ms cubic-bezier(0.16, 1, 0.3, 1) 300ms backwards;
+}
+
+.hero-bar-rise {
+  animation: heroBarRise 560ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.hero-bar-fill-x {
+  animation: heroBarFillX 680ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.water-plate-breathe {
+  transform-origin: center top;
+  animation: waterPlateBreathe 5.4s ease-in-out infinite;
+}
+
+.ink-beacon-dot {
+  animation: inkBeaconPulse 3.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.glyph-slot-condense {
+  display: inline-block;
+  animation: glyphSlotCondense 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sheet-slip-in {
+  animation: sheetSlipIn 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.evidence-ink-in {
+  animation: evidenceInkIn 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Tactile ink press without disturbing layout or hover box */
+.ink-press {
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.ink-press:active {
+  transform: scale(0.982);
+}
+
+/* Architectural hairline nav hover draw */
+.rail-nav-link {
+  position: relative;
+  transition: color 200ms ease;
+}
+.rail-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 1px;
+  background-color: #0a0b0a;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rail-nav-link:hover::after,
+.rail-nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Reflection title subtle hairline underline draw */
+.reflection-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 12%;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(to right, #0a0b0a 0%, #6d727c 75%, transparent 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reflection-link:hover::after,
+.reflection-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
 /* Signature button right-edge boundary dissolution (confined to CTA's own right edge — zero neighbor overlap) */
 .cta-edge-dissolve-mask {
   position: absolute;
   top: 0;
   right: 0;
   bottom: 0;
-  width: 14%;
+  width: 16%;
   pointer-events: none;
   border-radius: 0 0.46cqw 0.46cqw 0;
-  background: radial-gradient(
-      circle at 82% 28%,
-      rgba(247, 247, 247, 0.42) 1px,
-      transparent 1.5px
-    ),
-    radial-gradient(
-      circle at 90% 68%,
-      rgba(247, 247, 247, 0.45) 1px,
-      transparent 1.6px
-    ),
-    linear-gradient(to right, transparent 0%, rgba(247, 247, 247, 0.22) 100%);
+  background:
+    radial-gradient(circle at 80% 24%, rgba(247, 247, 247, 0.48) 1px, transparent 1.6px),
+    radial-gradient(circle at 90% 52%, rgba(247, 247, 247, 0.44) 1px, transparent 1.6px),
+    radial-gradient(circle at 84% 76%, rgba(247, 247, 247, 0.45) 1px, transparent 1.6px),
+    linear-gradient(to right, transparent 0%, rgba(247, 247, 247, 0.24) 100%);
   opacity: 0;
-  transition: opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cta-dissolve-btn:hover .cta-edge-dissolve-mask,
@@ -302,16 +562,102 @@ body {
   color: #0a0b0a;
   opacity: 0;
   pointer-events: none;
-  transform: translate(0, 0) scale(0.75);
+  transform: translate(0, 0) scale(0.72) rotate(0deg);
   transition:
-    transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform 420ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 380ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cta-dissolve-btn:hover .cta-particle-glyph,
 .cta-dissolve-btn:focus-visible .cta-particle-glyph {
-  opacity: 0.72;
-  transform: translate(var(--dx), var(--dy)) scale(1);
+  opacity: 0.78;
+  transform: translate(var(--dx), var(--dy)) scale(1) rotate(var(--rot, 0deg));
+}
+
+/* Secondary CTA left-to-right architectural ink-flood polarity flip */
+.cta-ink-flood {
+  transition: color 260ms cubic-bezier(0.16, 1, 0.3, 1), border-color 260ms ease;
+}
+.cta-ink-flood::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #0a0b0a;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 0;
+}
+.cta-ink-flood:hover,
+.cta-ink-flood:focus-visible {
+  color: #f7f7f7 !important;
+  border-color: #0a0b0a !important;
+}
+.cta-ink-flood:hover::before,
+.cta-ink-flood:focus-visible::before {
+  transform: scaleX(1);
+}
+
+/* Architectural scroll-reveal rules (progressive enhancement: defaults visible, glides on reveal) */
+.arch-reveal {
+  transition:
+    opacity 540ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 540ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.arch-reveal[data-state="waiting"] {
+  opacity: 0.01;
+  transform: translateY(14px);
+}
+.arch-reveal[data-state="visible"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.arch-hairline-draw {
+  transform-origin: left center;
+  transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.arch-hairline-draw[data-state="waiting"] {
+  transform: scaleX(0);
+}
+.arch-hairline-draw[data-state="visible"] {
+  transform: scaleX(1);
+}
+
+/* Smooth slide-over drawer transitions (340ms exponential-out entrance, 210ms faster exit) */
+.drawer-scrim {
+  opacity: 0;
+  transition: opacity 210ms cubic-bezier(0.4, 0, 1, 1);
+}
+.drawer-scrim[data-open="true"] {
+  opacity: 1;
+  transition: opacity 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.drawer-sheet {
+  transform: translateX(100%);
+  transition: transform 210ms cubic-bezier(0.4, 0, 1, 1);
+}
+.drawer-sheet[data-open="true"] {
+  transform: translateX(0);
+  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Smooth CSS Grid 0fr -> 1fr accordion expansion */
+.ink-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 340ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 260ms ease;
+}
+.ink-accordion[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.ink-accordion > div {
+  overflow: hidden;
 }
 
 /* Mobile & Tablet Responsive Architectural Flow (< 1120px) using the same single DOM */
@@ -346,8 +692,9 @@ body {
     display: none !important;
   }
 
-  /* Keep live Alphabet Storm canvas active on mobile/tablet over headline & reflection zone */
-  .hero-comp-frame > canvas {
+  /* Keep live WebGL / Canvas Alphabet Storm active on mobile/tablet over headline & reflection zone */
+  .hero-comp-frame > canvas,
+  .hero-comp-frame > [data-hero-storm-layer="true"] {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;
@@ -507,6 +854,7 @@ body {
   }
 
   .hero-comp-frame [data-region="water-ripple-plate"] {
+    position: relative !important;
     grid-row: 8;
     width: 214px !important;
     height: 34px !important;
@@ -542,7 +890,8 @@ body {
   .hero-comp-frame [data-region="col2-pills"] {
     grid-row: 13;
   }
-  .hero-comp-frame [data-region="col2-pills"] span {
+  .hero-comp-frame [data-region="col2-pills"] span,
+  .hero-comp-frame [data-region="col2-pills"] button {
     font-size: 12px !important;
     padding: 3px 12px !important;
   }
@@ -555,9 +904,10 @@ body {
   .hero-comp-frame [data-region="col3-metrics"] span {
     font-size: 13px !important;
   }
-  .hero-comp-frame [data-region="col3-metrics"] img {
+  .hero-comp-frame [data-region="col3-metrics"] .swatch-frame {
     width: 28px !important;
     height: 28px !important;
+    border-radius: 4px !important;
   }
   .hero-comp-frame [data-region="col3-metrics"] div[style*="0.22cqw"] {
     height: 4px !important;
@@ -583,7 +933,8 @@ body {
     gap: 14px 28px;
   }
 
-  .hero-comp-frame > canvas {
+  .hero-comp-frame > canvas,
+  .hero-comp-frame > [data-hero-storm-layer="true"] {
     max-height: 760px !important;
   }
 
@@ -715,9 +1066,58 @@ body {
   html {
     scroll-behavior: auto;
   }
+  .hero-enter-rule-x,
+  .hero-enter-display-top,
+  .hero-enter-display-bottom,
+  .hero-enter-storm-plate,
+  .hero-enter-copy,
+  .hero-enter-reflection,
+  .hero-bar-rise,
+  .hero-bar-fill-x,
+  .water-plate-breathe,
+  .ink-beacon-dot,
+  .glyph-slot-condense,
+  .sheet-slip-in,
+  .evidence-ink-in {
+    animation: none !important;
+  }
   .cta-particle-glyph,
   .cta-edge-dissolve-mask {
-    animation: none !important;
     transition: none !important;
+    display: none !important;
+  }
+  .cta-ink-flood::before {
+    display: none !important;
+  }
+  .cta-ink-flood:hover,
+  .cta-ink-flood:focus-visible {
+    background-color: #0a0b0a !important;
+    color: #f7f7f7 !important;
+  }
+  .rail-nav-link::after,
+  .reflection-link::after {
+    transition: none !important;
+  }
+  .arch-reveal,
+  .arch-hairline-draw,
+  .drawer-sheet,
+  .ink-accordion {
+    transition: none !important;
+  }
+  .arch-reveal[data-state="waiting"] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .arch-hairline-draw[data-state="waiting"] {
+    transform: scaleX(1) !important;
+  }
+  .drawer-sheet {
+    transform: none !important;
+  }
+  .drawer-sheet[data-open="false"] {
+    opacity: 0;
+  }
+  .drawer-scrim {
+    transition: opacity 120ms ease !important;
   }
 }

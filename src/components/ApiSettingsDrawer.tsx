@@ -42,15 +42,38 @@ export function ApiSettingsDrawer({
     model: "",
   });
   const [savedToast, setSavedToast] = useState(false);
+  const [rendered, setRendered] = useState(open);
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     if (open) {
       setCfg(loadLlmConfig());
       setSavedToast(false);
+      setRendered(true);
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
     }
+    setVisible(false);
+    const timer = window.setTimeout(() => setRendered(false), 230);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
+
+  if (!rendered) return null;
 
   const handleSave = () => {
     const cleaned: LlmClientConfig = {
@@ -83,14 +106,16 @@ export function ApiSettingsDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0a0b0a]/25 backdrop-blur-[2px]"
+      data-open={visible ? "true" : "false"}
+      className="drawer-scrim fixed inset-0 z-50 flex justify-end bg-[#0a0b0a]/25 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="AI 深度解读设置"
       onClick={onClose}
     >
       <div
-        className="relative flex h-full w-full max-w-[440px] flex-col border-l border-[#d8dadd] bg-[#f7f7f7] text-[#0a0b0a] shadow-2xl"
+        data-open={visible ? "true" : "false"}
+        className="drawer-sheet relative flex h-full w-full max-w-[440px] flex-col border-l border-[#d8dadd] bg-[#f7f7f7] text-[#0a0b0a] shadow-2xl"
         style={{
           backgroundImage: "url('/assets/plates/paper-texture.png')",
           backgroundRepeat: "repeat",

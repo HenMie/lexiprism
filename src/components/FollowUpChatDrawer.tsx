@@ -62,7 +62,35 @@ export function FollowUpChatDrawer({
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [rendered, setRendered] = useState(open);
+  const [visible, setVisible] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (open) {
+      setRendered(true);
+      let raf2 = 0;
+      const raf1 = window.requestAnimationFrame(() => {
+        raf2 = window.requestAnimationFrame(() => setVisible(true));
+      });
+      return () => {
+        window.cancelAnimationFrame(raf1);
+        window.cancelAnimationFrame(raf2);
+      };
+    }
+    setVisible(false);
+    const timer = window.setTimeout(() => setRendered(false), 230);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   // Reset & hydrate persisted conversation whenever report.id changes
   useEffect(() => {
@@ -83,7 +111,7 @@ export function FollowUpChatDrawer({
     }
   }, [messages, loading, open]);
 
-  if (!open) return null;
+  if (!rendered) return null;
 
   const handleClear = async () => {
     if (loading) return;
@@ -174,14 +202,16 @@ export function FollowUpChatDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0a0b0a]/25 backdrop-blur-[2px]"
+      data-open={visible ? "true" : "false"}
+      className="drawer-scrim fixed inset-0 z-50 flex justify-end bg-[#0a0b0a]/25 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-label="继续追问 AI"
       onClick={onClose}
     >
       <div
-        className="flex h-full w-full max-w-[480px] flex-col border-l border-[#d8dadd] bg-[#f7f7f7] text-[#0a0b0a] shadow-2xl"
+        data-open={visible ? "true" : "false"}
+        className="drawer-sheet flex h-full w-full max-w-[480px] flex-col border-l border-[#d8dadd] bg-[#f7f7f7] text-[#0a0b0a] shadow-2xl"
         style={{
           backgroundImage: "url('/assets/plates/paper-texture.png')",
           backgroundRepeat: "repeat",
@@ -245,7 +275,7 @@ export function FollowUpChatDrawer({
           {messages.map((msg, idx) => (
             <div
               key={idx}
-              className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
+              className={`evidence-ink-in flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               <div
                 className={`max-w-[88%] rounded-md px-3.5 py-2.5 text-xs leading-6 whitespace-pre-wrap ${

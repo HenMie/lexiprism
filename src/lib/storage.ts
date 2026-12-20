@@ -6,6 +6,7 @@ import type {
   LlmClientConfig,
 } from "@/types/aimbti";
 import { BATTERY_VERSION, DEFAULT_10_IDS, QUICK_5_IDS } from "@/data/questions";
+import { isDemoSeededAnswer } from "@/lib/demoReport";
 
 const DB_NAME = "lexiprism-aimbti-db";
 const DB_VERSION = 2;
@@ -13,6 +14,17 @@ const STORE_REPORTS = "reports";
 const STORE_DRAFTS = "drafts";
 const STORE_CHATS = "chats";
 const LLM_CONFIG_KEY = "lexiprism:llm-config:v1";
+const PENDING_RUN_SESSION_KEY = "lexiprism:pending-run";
+const PENDING_RUN_BACKUP_KEY = "lexiprism:pending-run-backup";
+const PENDING_RUN_MAX_AGE_MS = 2 * 60 * 60 * 1000;
+
+export interface PendingRunPayload {
+  runId: string;
+  createdAt: number;
+  mode: AnalysisMode;
+  qaLength?: 5 | 10;
+  entries: Array<{ questionId: number; questionText: string; answer: string }>;
+}
 
 export const DEFAULT_LLM_CONFIG: LlmClientConfig = {
   enabled: true,
@@ -60,21 +72,28 @@ export function createEmptyDraft(mode: AnalysisMode, qaLength: 5 | 10 = 10): Dra
   };
 }
 
+function loadDraftFromLocalStorage(mode: AnalysisMode): DraftState | null {
+  try {
+    const raw = window.localStorage.getItem(`lexiprism:draft:${mode}`);
+    return raw ? (JSON.parse(raw) as DraftState) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadDraft(mode: AnalysisMode): Promise<DraftState | null> {
   try {
     const db = await openDB();
-    if (!db) {
-      const raw = window.localStorage.getItem(`lexiprism:draft:${mode}`);
-      return raw ? (JSON.parse(raw) as DraftState) : null;
-    }
-    return await new Promise((resolve) => {
+    if (!db) return loadDraftFromLocalStorage(mode);
+    const fromIdb = await new Promise<DraftState | null>((resolve) => {
       const tx = db.transaction(STORE_DRAFTS, "readonly");
       const req = tx.objectStore(STORE_DRAFTS).get(mode);
-      req.onsuccess = () => resolve(req.result?.data ?? null);
+      req.onsuccess = () => resolve((req.result?.data as DraftState) ?? null);
       req.onerror = () => resolve(null);
     });
+    return fromIdb ?? loadDraftFromLocalStorage(mode);
   } catch {
-    return null;
+    return loadDraftFromLocalStorage(mode);
   }
 }
 
@@ -104,11 +123,13 @@ export async function saveDraft(draft: DraftState): Promise<void> {
 
 export async function clearDraft(mode: AnalysisMode): Promise<void> {
   try {
+    window.localStorage.removeItem(`lexiprism:draft:${mode}`);
+  } catch {
+    // ignore
+  }
+  try {
     const db = await openDB();
-    if (!db) {
-      window.localStorage.removeItem(`lexiprism:draft:${mode}`);
-      return;
-    }
+    if (!db) return;
     await new Promise<void>((resolve) => {
       const tx = db.transaction(STORE_DRAFTS, "readwrite");
       tx.objectStore(STORE_DRAFTS).delete(mode);
@@ -121,10 +142,68 @@ export async function clearDraft(mode: AnalysisMode): Promise<void> {
 }
 
 /**
- * Directly overwrite DraftV3 when user clicks "基于本次作答重新编辑" on result page.
- * Fixes SoulStation's V1/V2 draft mismatch bug cleanly!
+ * Strip verbatim built-in demo answers that could have contaminated a user's
+ * QA draft if they previously clicked "修改重测" while previewing the demo report.
+ */
+export function sanitizeDemoPoisonedDraft(draft: DraftState): {
+  draft: DraftState;
+  cleaned: boolean;
+} {
+  if (draft.mode !== "qa") return { draft, cleaned: false };
+  let cleaned = false;
+  const nextAnswers: Record<number, string> = {};
+  for (const [k, v] of Object.entries(draft.answersByQuestion ?? {})) {
+    const qId = Number(k);
+    if (typeof v === "string" && isDemoSeededAnswer(qId, v)) {
+      cleaned = true;
+      continue;
+    }
+    nextAnswers[qId] = v;
+  }
+  if (!cleaned) return { draft, cleaned: false };
+
+  const hasRemainingAnswer = Object.values(nextAnswers).some(
+    (ans) => typeof ans === "string" && ans.trim().length > 0
+  );
+  const isDemoOrder =
+    draft.order.length === 3 &&
+    draft.order[0] === 0 &&
+    draft.order[1] === 5 &&
+    draft.order[2] === 9;
+
+  if (!hasRemainingAnswer || isDemoOrder) {
+    const qaLength = draft.qaLength === 5 ? 5 : 10;
+    return {
+      cleaned: true,
+      draft: {
+        ...draft,
+        batteryVersion: BATTERY_VERSION,
+        qaLength,
+        order: qaLength === 5 ? [...QUICK_5_IDS] : [...DEFAULT_10_IDS],
+        answersByQuestion: nextAnswers,
+        questionTextSnapshots: {},
+        current: 0,
+      },
+    };
+  }
+
+  return {
+    cleaned: true,
+    draft: {
+      ...draft,
+      answersByQuestion: nextAnswers,
+    },
+  };
+}
+
+/**
+ * Directly overwrite DraftV3 when user clicks "修改重测" on a REAL report page.
+ * Never seeds a user's real draft with built-in demo answers.
  */
 export async function seedDraftFromReport(report: FusedReport): Promise<void> {
+  if (report.isDemo || report.id === "demo-intp-lexiprism") {
+    return;
+  }
   if (report.mode === "style") {
     const first = report.engine1.perQuestion[0]?.answer ?? "";
     await saveDraft({
@@ -163,13 +242,32 @@ export async function seedDraftFromReport(report: FusedReport): Promise<void> {
   }
 }
 
+function listReportsFromLocalStorage(): FusedReport[] {
+  try {
+    const raw = window.localStorage.getItem("lexiprism:reports");
+    if (!raw) return [];
+    const arr = JSON.parse(raw) as FusedReport[];
+    return Array.isArray(arr) ? arr.sort((a, b) => b.createdAt - a.createdAt) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveReportToLocalStorage(report: FusedReport): void {
+  try {
+    const list = listReportsFromLocalStorage();
+    const merged = [report, ...list.filter((r) => r.id !== report.id)].slice(0, 40);
+    window.localStorage.setItem("lexiprism:reports", JSON.stringify(merged));
+  } catch {
+    // ignore quota error
+  }
+}
+
 export async function saveReport(report: FusedReport): Promise<void> {
   try {
     const db = await openDB();
     if (!db) {
-      const list = await listReports();
-      const merged = [report, ...list.filter((r) => r.id !== report.id)].slice(0, 40);
-      window.localStorage.setItem("lexiprism:reports", JSON.stringify(merged));
+      saveReportToLocalStorage(report);
       return;
     }
     await new Promise<void>((resolve, reject) => {
@@ -179,7 +277,7 @@ export async function saveReport(report: FusedReport): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // ignore
+    saveReportToLocalStorage(report);
   }
 }
 
@@ -187,53 +285,55 @@ export async function getReportById(id: string): Promise<FusedReport | null> {
   try {
     const db = await openDB();
     if (!db) {
-      const raw = window.localStorage.getItem("lexiprism:reports");
-      if (!raw) return null;
-      const list = JSON.parse(raw) as FusedReport[];
-      return list.find((r) => r.id === id) ?? null;
+      return listReportsFromLocalStorage().find((r) => r.id === id) ?? null;
     }
-    return await new Promise((resolve) => {
+    const found = await new Promise<FusedReport | null>((resolve) => {
       const tx = db.transaction(STORE_REPORTS, "readonly");
       const req = tx.objectStore(STORE_REPORTS).get(id);
       req.onsuccess = () => resolve((req.result as FusedReport) ?? null);
       req.onerror = () => resolve(null);
     });
+    return found ?? listReportsFromLocalStorage().find((r) => r.id === id) ?? null;
   } catch {
-    return null;
+    return listReportsFromLocalStorage().find((r) => r.id === id) ?? null;
   }
 }
 
 export async function listReports(): Promise<FusedReport[]> {
   try {
     const db = await openDB();
-    if (!db) {
-      const raw = window.localStorage.getItem("lexiprism:reports");
-      return raw ? (JSON.parse(raw) as FusedReport[]) : [];
-    }
-    return await new Promise((resolve) => {
+    if (!db) return listReportsFromLocalStorage();
+    const fromIdb = await new Promise<FusedReport[]>((resolve) => {
       const tx = db.transaction(STORE_REPORTS, "readonly");
       const req = tx.objectStore(STORE_REPORTS).getAll();
-      req.onsuccess = () => {
-        const arr = (req.result as FusedReport[]) ?? [];
-        arr.sort((a, b) => b.createdAt - a.createdAt);
-        resolve(arr);
-      };
+      req.onsuccess = () => resolve((req.result as FusedReport[]) ?? []);
       req.onerror = () => resolve([]);
     });
+    const fallback = listReportsFromLocalStorage();
+    if (fallback.length === 0) {
+      fromIdb.sort((a, b) => b.createdAt - a.createdAt);
+      return fromIdb;
+    }
+    const byId = new Map<string, FusedReport>();
+    for (const r of fallback) byId.set(r.id, r);
+    for (const r of fromIdb) byId.set(r.id, r);
+    return Array.from(byId.values()).sort((a, b) => b.createdAt - a.createdAt);
   } catch {
-    return [];
+    return listReportsFromLocalStorage();
   }
 }
 
 export async function deleteReport(id: string): Promise<void> {
   try {
+    const remaining = listReportsFromLocalStorage().filter((r) => r.id !== id);
+    window.localStorage.setItem("lexiprism:reports", JSON.stringify(remaining));
+    window.localStorage.removeItem(`lexiprism:chat:${id}`);
+  } catch {
+    // ignore
+  }
+  try {
     const db = await openDB();
-    if (!db) {
-      const list = (await listReports()).filter((r) => r.id !== id);
-      window.localStorage.setItem("lexiprism:reports", JSON.stringify(list));
-      window.localStorage.removeItem(`lexiprism:chat:${id}`);
-      return;
-    }
+    if (!db) return;
     await new Promise<void>((resolve) => {
       const stores = db.objectStoreNames.contains(STORE_CHATS)
         ? [STORE_REPORTS, STORE_CHATS]
@@ -248,6 +348,102 @@ export async function deleteReport(id: string): Promise<void> {
     });
   } catch {
     // ignore
+  }
+}
+
+/**
+ * Persist a pending submission across both sessionStorage and localStorage so
+ * mobile Safari/Edge tab reloads or app switches never drop the user's answers.
+ */
+export function savePendingRun(
+  input: Omit<PendingRunPayload, "runId" | "createdAt">
+): string {
+  const runId = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  const payload: PendingRunPayload = {
+    ...input,
+    runId,
+    createdAt: Date.now(),
+  };
+  if (typeof window === "undefined") return runId;
+  const serialized = JSON.stringify(payload);
+  try {
+    window.sessionStorage.setItem(PENDING_RUN_SESSION_KEY, serialized);
+  } catch {
+    // ignore storage quota/privacy restriction
+  }
+  try {
+    window.localStorage.setItem(PENDING_RUN_BACKUP_KEY, serialized);
+  } catch {
+    // ignore storage quota/privacy restriction
+  }
+  return runId;
+}
+
+function parsePendingRun(raw: string | null): PendingRunPayload | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<PendingRunPayload>;
+    if (!parsed || !Array.isArray(parsed.entries) || parsed.entries.length === 0) {
+      return null;
+    }
+    const mode: AnalysisMode = parsed.mode === "style" ? "style" : "qa";
+    return {
+      runId: typeof parsed.runId === "string" && parsed.runId ? parsed.runId : "legacy",
+      createdAt: typeof parsed.createdAt === "number" ? parsed.createdAt : Date.now(),
+      mode,
+      qaLength: parsed.qaLength === 5 ? 5 : parsed.qaLength === 10 ? 10 : undefined,
+      entries: parsed.entries,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function loadPendingRun(expectedRunId?: string | null): PendingRunPayload | null {
+  if (typeof window === "undefined") return null;
+  const candidates: Array<PendingRunPayload | null> = [];
+  try {
+    candidates.push(parsePendingRun(window.sessionStorage.getItem(PENDING_RUN_SESSION_KEY)));
+  } catch {
+    // ignore
+  }
+  try {
+    candidates.push(parsePendingRun(window.localStorage.getItem(PENDING_RUN_BACKUP_KEY)));
+  } catch {
+    // ignore
+  }
+
+  const now = Date.now();
+  const valid = candidates.filter(
+    (c): c is PendingRunPayload =>
+      Boolean(c) && now - c!.createdAt <= PENDING_RUN_MAX_AGE_MS
+  );
+  if (valid.length === 0) return null;
+  if (expectedRunId) {
+    const exact = valid.find((c) => c.runId === expectedRunId);
+    if (exact) return exact;
+  }
+  return valid[0];
+}
+
+export function clearPendingRun(runId?: string): void {
+  if (typeof window === "undefined") return;
+  for (const [storage, key] of [
+    [window.sessionStorage, PENDING_RUN_SESSION_KEY],
+    [window.localStorage, PENDING_RUN_BACKUP_KEY],
+  ] as const) {
+    try {
+      if (!runId) {
+        storage.removeItem(key);
+        continue;
+      }
+      const existing = parsePendingRun(storage.getItem(key));
+      if (!existing || existing.runId === runId || existing.runId === "legacy") {
+        storage.removeItem(key);
+      }
+    } catch {
+      // ignore
+    }
   }
 }
 
