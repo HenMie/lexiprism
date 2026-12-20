@@ -45,7 +45,10 @@
    - `LLM_API_BASE`：OpenAI 兼容接口地址（如 `https://api.deepseek.com/v1` 或中转地址）
    - `LLM_API_KEY`：服务端托管 API Key
    - `LLM_MODEL`：默认推理模型（如 `deepseek-chat`、`gpt-4o-mini`、`gemini-2.5-flash`）
-   - `RATE_LIMIT_MAX_REQUESTS`（可选，默认 `12`）与 `RATE_LIMIT_WINDOW_MS`（可选，默认 `600000`）
+   - 限流阈值（均可选，基于 Vercel Runtime Cache 跨实例共享，仅约束服务端默认 Key，访客自备 Key 不受限）：
+     - 单 IP 10 分钟：`RATE_LIMIT_MAX_REQUESTS`（报告默认 `5`）、`RATE_LIMIT_CHAT_MAX_REQUESTS`（追问默认 `15`）、`RATE_LIMIT_WINDOW_MS`（默认 `600000`）
+     - 全站全局：`RATE_LIMIT_GLOBAL_ANALYZE_10M`（默认 `30`）、`RATE_LIMIT_GLOBAL_ANALYZE_1H`（默认 `120`）、`RATE_LIMIT_GLOBAL_CHAT_10M`（默认 `80`）、`RATE_LIMIT_GLOBAL_CHAT_1H`（默认 `300`）
+     - 全站总熔断：`RATE_LIMIT_GLOBAL_LLM_1H`（默认 `360`）、`RATE_LIMIT_GLOBAL_LLM_24H`（默认 `1200`）
    > 若留空，站内仍可完整运行本地文风判型与逐句拆解，访客也可在页面内填入自己的 API Key。
 
 ### 方式二：Vercel 控制台直接导入

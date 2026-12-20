@@ -6,6 +6,7 @@ import {
   runStylometricEngine,
   type AnalyzeEntryInput,
 } from "@/lib/engine1";
+import { consumeHostedLlmQuota } from "@/lib/rateLimit";
 import type {
   AnalysisMode,
   AxisScores,
@@ -18,23 +19,6 @@ import type {
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
-
-// Lightweight per-instance rate limiter for hosted default LLM key (serverless-friendly)
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const maxReqs = Number(process.env.RATE_LIMIT_MAX_REQUESTS ?? 12);
-  const windowMs = Number(process.env.RATE_LIMIT_WINDOW_MS ?? 600_000);
-  const now = Date.now();
-  const bucket = rateBuckets.get(ip);
-  if (!bucket || now > bucket.resetAt) {
-    rateBuckets.set(ip, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  if (bucket.count >= maxReqs) return false;
-  bucket.count += 1;
-  return true;
-}
 
 interface AnalyzeRequestBody {
   mode: AnalysisMode;
@@ -206,11 +190,15 @@ export async function POST(req: NextRequest) {
         };
 
         if (wantLlm && apiKey) {
-          const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-          if (!usingByok && !checkRateLimit(ip)) {
+          const quota = usingByok
+            ? { allowed: true }
+            : await consumeHostedLlmQuota(req, "analyze");
+          if (!quota.allowed) {
             engine2 = {
               status: "error",
-              errorMessage: "当前体验人数较多，公共 AI 服务暂时繁忙；你可以稍后再试，或在左下角「AI 深度解读设置」填入自己的密钥继续使用。",
+              errorMessage:
+                quota.message ??
+                "当前公共 AI 服务暂时繁忙；你可以稍后再试，或在「AI 深度解读设置」填入自己的密钥继续使用。",
             };
           } else {
             send("stage", {

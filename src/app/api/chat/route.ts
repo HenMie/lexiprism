@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { consumeHostedLlmQuota } from "@/lib/rateLimit";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -44,10 +45,30 @@ export async function POST(req: NextRequest) {
   if (!apiKey) {
     return new Response(
       JSON.stringify({
-        error: "当前尚未开启 AI 追问服务。点击左下角「AI 深度解读设置」填入你的 API Key，即可开始对话。",
+        error: "当前尚未开启 AI 追问服务。点击「AI 深度解读设置」填入你的 API Key，即可开始对话。",
       }),
       { status: 400, headers: { "Content-Type": "application/json" } }
     );
+  }
+
+  if (!usingByok) {
+    const quota = await consumeHostedLlmQuota(req, "chat");
+    if (!quota.allowed) {
+      return new Response(
+        JSON.stringify({
+          error:
+            quota.message ??
+            "当前公共 AI 追问人数较多，请稍后再试，或在「AI 深度解读设置」填入自己的密钥继续对话。",
+        }),
+        {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json",
+            "Retry-After": String(quota.retryAfterSec ?? 60),
+          },
+        }
+      );
+    }
   }
 
   const systemPrompt = [
