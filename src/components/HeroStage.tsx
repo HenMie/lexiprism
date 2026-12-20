@@ -379,7 +379,7 @@ export function HeroStage() {
           </button>
         </div>
 
-        {/* Storm dispersion raster plate (multiply blended directly on figure) */}
+        {/* Storm dispersion raster plate (true transparent RGBA PNG — safe across WebKit/WKWebView) */}
         <figure
           data-region="storm-particles-plate"
           className="m-0 pointer-events-none"
@@ -390,16 +390,12 @@ export function HeroStage() {
             width: "var(--r-storm-particles-plate-w)",
             height: "var(--r-storm-particles-plate-h)",
             zIndex: 5,
-            mixBlendMode: "multiply",
           }}
         >
           <img
-            src="/assets/plates/storm-particles-plate.png"
+            src="/assets/plates/storm-particles-plate.png?v=2"
             alt=""
             className="h-full w-full object-cover"
-            style={{
-              filter: "brightness(1.045) contrast(1.09)",
-            }}
           />
         </figure>
 
@@ -657,16 +653,12 @@ export function HeroStage() {
             width: "32.4%",
             height: "var(--r-water-ripple-plate-h)",
             zIndex: 8,
-            mixBlendMode: "multiply",
           }}
         >
           <img
-            src="/assets/plates/water-ripple-plate.png"
+            src="/assets/plates/water-ripple-plate.png?v=2"
             alt=""
             className="h-full w-full object-fill"
-            style={{
-              filter: "brightness(1.045) contrast(1.09)",
-            }}
           />
         </figure>
 
@@ -819,16 +811,12 @@ export function HeroStage() {
             width: "var(--r-col2-wave-plate-w)",
             height: "var(--r-col2-wave-plate-h)",
             zIndex: 19,
-            mixBlendMode: "multiply",
           }}
         >
           <img
-            src="/assets/plates/col2-wave-plate.png"
+            src="/assets/plates/col2-wave-plate.png?v=2"
             alt=""
             className="h-full w-full object-cover"
-            style={{
-              filter: "brightness(1.045) contrast(1.09)",
-            }}
           />
         </figure>
         <div
