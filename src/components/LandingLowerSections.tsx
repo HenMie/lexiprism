@@ -179,7 +179,9 @@ export function LandingLowerSections() {
                 <div className="flex items-baseline justify-between border-b border-[#d8dadd] pb-4">
                   <div>
                     <div className="text-xs font-medium text-[#595b5e]">
-                      实时文风倾向（示例预览）
+                      {liveResult.signalWeak
+                        ? "字面倾向较均衡（可多写几句细节）"
+                        : "实时文风倾向（示例预览）"}
                     </div>
                     <div className="mt-1 flex items-baseline gap-2.5">
                       <span

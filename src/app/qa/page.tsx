@@ -21,8 +21,7 @@ import {
   QUICK_5_IDS,
   getQuestionById,
 } from "@/data/questions";
-import { runStylometricEngine } from "@/lib/engine1";
-import { FUNCTION_META } from "@/data/mbtiProfiles";
+import { segmentSentencesWithOffsets } from "@/lib/engine1";
 import {
   clearDraft,
   createEmptyDraft,
@@ -30,7 +29,7 @@ import {
   loadLlmConfig,
   saveDraft,
 } from "@/lib/storage";
-import type { CognitiveFunction, DraftState } from "@/types/aimbti";
+import type { DraftState } from "@/types/aimbti";
 
 function QaWorkspaceInner() {
   const router = useRouter();
@@ -51,6 +50,17 @@ function QaWorkspaceInner() {
       const paramQ = searchParams.get("q");
 
       let next = existing && existing.order.length > 0 ? existing : createEmptyDraft("qa", 10);
+
+      // If an older cached draft has zero typed answers, upgrade its question order to the latest balanced battery
+      const hasAnyAnswer = Object.values(next.answersByQuestion ?? {}).some(
+        (ans) => typeof ans === "string" && ans.trim().length > 0
+      );
+      if (!hasAnyAnswer) {
+        next = {
+          ...next,
+          order: next.qaLength === 5 ? [...QUICK_5_IDS] : [...DEFAULT_10_IDS],
+        };
+      }
 
       if (paramLen === "5" && next.qaLength !== 5) {
         next = {
@@ -144,25 +154,12 @@ function QaWorkspaceInner() {
     return { validCount, totalChars };
   }, [draft]);
 
-  // Subtle live Engine 1 telemetry on current answer
-  const currentLiveHint = useMemo(() => {
+  // Neutral writing rhythm telemetry only (no cognitive-function spoilers during answering to prevent reactivity bias)
+  const currentSentenceCount = useMemo(() => {
     const trimmed = currentAnswer.trim();
-    if (trimmed.length < 18) return null;
-    const res = runStylometricEngine([
-      {
-        questionId: currentQId,
-        questionText: currentQuestion.text,
-        answer: trimmed,
-      },
-    ]);
-    const topFn = (Object.entries(res.jungianScores).sort((a, b) => b[1] - a[1])[0]?.[0] ??
-      "Ti") as CognitiveFunction;
-    return {
-      sentences: res.sentenceCount,
-      topFn,
-      topFnName: FUNCTION_META[topFn].cnName,
-    };
-  }, [currentAnswer, currentQId, currentQuestion.text]);
+    if (trimmed.length < 4) return 0;
+    return segmentSentencesWithOffsets(trimmed).length;
+  }, [currentAnswer]);
 
   const handleModeLengthSwitch = (len: 5 | 10) => {
     if (draft.qaLength === len) return;
@@ -177,12 +174,16 @@ function QaWorkspaceInner() {
 
   const handleSwapQuestion = (sameCategoryOnly: boolean) => {
     const usedSet = new Set(draft.order);
-    const pool = QUESTION_BANK.filter(
+    // Prefer matching targetAxis + category first so swapping preserves psychometric balance
+    const strictPool = QUESTION_BANK.filter(
       (q) =>
         !usedSet.has(q.id) &&
-        (!sameCategoryOnly || q.category === currentQuestion.category)
+        (!sameCategoryOnly ||
+          (currentQuestion.targetAxis && q.targetAxis === currentQuestion.targetAxis) ||
+          q.category === currentQuestion.category)
     );
-    const candidates = pool.length > 0 ? pool : QUESTION_BANK.filter((q) => !usedSet.has(q.id));
+    const candidates =
+      strictPool.length > 0 ? strictPool : QUESTION_BANK.filter((q) => !usedSet.has(q.id));
     if (candidates.length === 0) return;
     const pick = candidates[Math.floor(Math.random() * candidates.length)];
     setDraft((prev) => {
@@ -258,8 +259,8 @@ function QaWorkspaceInner() {
 
   return (
     <AppShell
-      pageTitle="哲学简答测试"
-      pageSubtitle="不必做枯燥的选择题。像平时聊天一样写出你的真实想法，系统会结合表达风格与荣格八维为你描绘性格画像。"
+      pageTitle="情景与思辨简答"
+      pageSubtitle="均衡涵盖日常精力恢复、做事习惯、关系决策与开放思辨。像平时聊天一样写出真实做法与想法，系统会在交卷后做双盲独立解析。"
       headerRight={
         <div className="inline-flex rounded border border-[#c5c7cb] bg-white/75 p-0.5 text-xs">
           <button
@@ -403,9 +404,9 @@ function QaWorkspaceInner() {
                 {currentAnswer.trim().length} / {QA_MAX_LEN} 字
                 {currentAnswer.trim().length < QA_MIN_LEN && `（建议 ≥ ${QA_MIN_LEN} 字）`}
               </span>
-              {currentLiveHint && (
-                <span className="rounded-full border border-[#d8dadd] bg-[#f7f7f7] px-2.5 py-0.5 text-[11px] text-[#404040]">
-                  已写 {currentLiveHint.sentences} 句 · 偏重 {currentLiveHint.topFnName} ({currentLiveHint.topFn})
+              {currentSentenceCount > 0 && (
+                <span className="rounded-full border border-[#d8dadd] bg-[#f7f7f7] px-2.5 py-0.5 text-[11px] text-[#595b5e]">
+                  已写 {currentSentenceCount} 句 · 作答中隐藏实时偏向，避免干扰自然表达
                 </span>
               )}
             </div>

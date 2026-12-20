@@ -1,5 +1,6 @@
 import {
   axisToProbabilities,
+  buildEmotionalSnapshot,
   fuseDualEngines,
   runStylometricEngine,
   type AnalyzeEntryInput,
@@ -21,7 +22,7 @@ const DEMO_ENTRIES: AnalyzeEntryInput[] = [
   },
   {
     questionId: 9,
-    questionText: "描述一个能让你感到安心或充满能量的具体场景，写出至少三个感官细节。",
+    questionText: "描述一个最能让你感到安心或自在的时刻，当时的你通常在做什么、心里在想什么？",
     answer:
       "下雨的深夜独自坐在书桌前，窗外隔着双层玻璃传来低频而均匀的雨声，台灯只照亮笔记本和一小块桌面，其余房间都沉在安静的阴影里。手里握着一杯微烫的乌龙茶，空气里有纸张和微微潮湿的尘土气息。那种时刻不需要应付任何寒暄，也不必立刻给出结论，白天的信息碎片可以在脑子里慢下来，自己慢慢归档成清晰的骨架。",
   },
@@ -44,15 +45,24 @@ const DEMO_ENGINE2: SemanticEngineResult = {
   jungianScores: {
     Ti: 89,
     Ne: 82,
-    Ni: 64,
-    Te: 58,
-    Si: 52,
-    Fi: 46,
-    Fe: 34,
+    Si: 58,
+    Fe: 42,
+    Te: 52,
+    Ni: 61,
     Se: 29,
+    Fi: 46,
   },
+  axisReasoning: {
+    ie: "明确提到深夜独处、免于寒暄能帮思绪归档，指向内倾恢复；外倾社交线索较少。",
+    ns: "虽能细腻描绘雨声与茶温，但在前两题优先抽离出「动态算法」「结构连续性」等抽象模型，整体显著偏 N。",
+    tf: "面对道德与身份命题优先拆解前提与博弈机制（偏 T），末句也保有对他人善意期待的细腻觉察。",
+    pj: "强调「不必立刻给出结论」「换个角度看」，偏好保持思考开放与延迟收束（偏 P）。",
+  },
+  emotionalSensitivity: buildEmotionalSnapshot(
+    -0.28,
+    "行文整体克制平稳，在独处中具备较强的自我整理与消化能力，未见明显焦虑或剧烈内耗倾向。"
+  ),
   headline: "先拆前提再给结论的安静系统解构者",
-  summary: undefined,
   deepNarrative:
     "你的文字透出很清晰的内倾思考（Ti）底色：面对开放议题时，你不急着选边站队，而是习惯先退一步看清问题本身的前提是否合理（「问题本身的前提就有点错位」「不是指木板不变，而是结构连续性」）。外倾直觉（Ne）紧随其后为你补上第二视角，让观点既锋利又留有余地。而在恢复精力的方式上，你很需要安静无打扰的独处时刻，让白天吸收的零散信息在脑海里慢慢沉淀、理顺。",
   surfaceVsCoreAnalysis:
@@ -91,9 +101,14 @@ const DEMO_ENGINE2: SemanticEngineResult = {
       axis: "I/E",
       direction: "偏向 I 独处充电",
       insight: "独处对你来说不只是躲开社交消耗，更是让思绪慢下来、自行整理归位的重要空间。",
+      verified: true,
     },
   ],
-} as SemanticEngineResult;
+  blindEvaluated: true,
+  axisMbtiAligned: true,
+  verifiedEvidenceCount: 4,
+  filteredEvidenceCount: 0,
+};
 
 export function createDemoReport(): FusedReport {
   const engine1 = runStylometricEngine(DEMO_ENTRIES);
@@ -101,7 +116,8 @@ export function createDemoReport(): FusedReport {
     engine1,
     DEMO_ENGINE2.axisScores,
     DEMO_ENGINE2.probabilities,
-    DEMO_ENGINE2.jungianScores
+    DEMO_ENGINE2.jungianScores,
+    DEMO_ENGINE2.emotionalSensitivity
   );
 
   return {
@@ -117,6 +133,10 @@ export function createDemoReport(): FusedReport {
     fusedJungian: fusion.fusedJungian,
     consensusScore: fusion.consensusScore,
     divergenceNote: fusion.divergenceNote,
+    fusionWeights: fusion.fusionWeights,
+    sufficiency: fusion.sufficiency,
+    emotionalSensitivity: fusion.emotionalSensitivity,
+    signalWeak: fusion.signalWeak,
     engine1,
     engine2: DEMO_ENGINE2,
   };

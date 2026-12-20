@@ -1,7 +1,13 @@
 import { NextRequest } from "next/server";
 import { ALL_FUNCTIONS, ALL_MBTI_CODES } from "@/data/mbtiProfiles";
 import {
+  EXPECTED_EMBEDDING_MODEL,
+  runEmbeddingEnhancedEngine1,
+} from "@/lib/embeddingClassifier";
+import {
   axisToProbabilities,
+  axisToQuadrantMbti,
+  buildEmotionalSnapshot,
   fuseDualEngines,
   runStylometricEngine,
   type AnalyzeEntryInput,
@@ -11,6 +17,7 @@ import type {
   AnalysisMode,
   AxisScores,
   CognitiveFunction,
+  EmotionalSensitivitySnapshot,
   FusedReport,
   MbtiCode,
   SemanticEngineResult,
@@ -49,37 +56,172 @@ function sanitizeJsonPayload(raw: string): string {
   return trimmed;
 }
 
+/**
+ * Evidence-First, Behaviorally Anchored (BARS), Anchor-Free System Prompt.
+ * - Zero Engine 1 priors injected (true double-blind cross-validation).
+ * - Zero concrete MBTI type/score literals in schema (eliminates INTP/Ti format anchoring).
+ * - Forces verbatim evidence & bidirectional axis reasoning BEFORE committing to scores and type.
+ */
 function buildSemanticSystemPrompt(): string {
   return [
-    "你是「言棱 LexiPrism」的双引擎类型学与荣格八维分析专家（Engine 2 · 深度语义推演引擎）。",
-    "你将收到用户的中文（或中英混排）作答文本，以及 Engine 1（心理语言学文风统计模型）的先验快照。",
-    "你的任务是独立、诚实、不迎合巴纳姆效应地做深层认知功能与四维连续谱剖析，并对比你与 Engine 1 的共识或分歧。",
-    "严禁产生“N型滤镜”或默认往 INTP/INFP/INTJ 倾斜：务必依据文本实际的决策依据、感官/抽象锚点、情感/逻辑优先级和收束/开放节奏公正评估全部 16 型。",
-    "必须只输出一个合法 JSON 对象（不要包含任何额外解释文字），严格遵循以下 schema：",
+    "你是「言棱 LexiPrism」的独立语义与认知行为分析专家（双盲深层语义引擎）。",
+    "你将只收到用户的作答原文（不含任何前置统计结果），请严格依据文本本身的真实证据，做独立、诚实、反巴纳姆效应的四维连续谱与荣格八维剖析。",
+    "",
+    "【防偏置与行为锚定（BARS）评估准则】",
+    "1. 严禁出现“N 型/I 型滤镜”：绝对不要因为题目偏哲思、句子书面化或分析有条理就默认判为 N 或 I；公正对待全部 16 型（包含全部 S 型与 E 型）。",
+    "2. 情绪敏感度剥离：焦虑、内耗、疲惫、自我怀疑反映的是当下情绪敏感度（emotionalSensitivity），不要把一时内耗或低落直接等同于 I（内倾）或 F（情感）。",
+    "3. 证据不足须保守：如果某条轴在原文中缺乏明确行为或价值证据，必须把该轴分值收敛在 [-0.15, 0.15] 附近，禁止硬猜极端分。",
+    "4. 四轴锚点：",
+    "   - ie（负=I 内倾 / 正=E 外倾）：精力恢复来源、面对群体与外部互动的自发趋近或抽离。",
+    "   - ns（负=S 实感 / 正=N 直觉）：信息抓取优先级——优先锚定具体事实、感官细节、亲身经验与实用步骤（S），还是优先抽离概念框架、象征隐喻与可能性推演（N）。",
+    "   - tf（负=F 情感 / 正=T 思考）：面对冲突与取舍时的核心判准——优先客观规则、因果逻辑与效用权衡（T），还是个体真实感受、价值认同与关系温度（F）。",
+    "   - pj（负=P 感知 / 正=J 判断）：面对不确定与变化时的节奏——偏好边界明确、尽早收束与按计划推进（J），还是保留开放弹性、临场探索与延迟定案（P）。",
+    "",
+    "【严格输出要求】",
+    "必须只输出一个合法 JSON 对象（不得包含任何额外解释文字），且必须严格按以下「先摘证 → 再双面权衡 → 后打分定型 → 末写解读」字段顺序输出：",
     JSON.stringify({
-      primaryMbti: "INTP",
-      axisScores: { ie: -0.45, ns: 0.62, tf: 0.58, pj: -0.34 },
-      jungianScores: { Ti: 86, Ne: 78, Ni: 61, Te: 54, Si: 46, Fi: 41, Fe: 28, Se: 24 },
-      headline: "一句话精准概括其核心认知张力（18-32字）",
-      deepNarrative: "200-320字自然流畅的性格剖析，像一位克制敏锐的心理专栏作者直接对读者说话，剖析其思考路径、感受方式与表达特点，不要使用「引擎1/引擎2/留一法/信息熵/算法」等技术词汇，也不说空洞恭维话。",
-      surfaceVsCoreAnalysis: "100-180字：用自然平实的语言对照读者「字面上的行文风格」与「观点背后的深层思路」，说明二者一致或形成反差的原因，不要在正文中出现「引擎1/引擎2/Engine 1/Engine 2」等工程代号。",
-      blindSpotReflection: "90-140字：结合其较弱的认知功能，给出 1-2 条具体、温和、贴近日常生活的觉察提醒。",
       evidence: [
         {
-          quote: "必须逐字摘自用户原文的短句（8-45字）",
-          questionIndex: 0,
-          cognitiveFunction: "Ti",
-          axis: "T/F",
-          direction: "偏向 T 逻辑拆解",
-          insight: "一句精炼解释为什么这句话体现了该功能（25-50字）",
+          quote: "<必须逐字复制自用户原文的连续短句，8-45字，禁止改写或编造>",
+          questionIndex: "<0开始的整数，对应 Q1=0, Q2=1...>",
+          cognitiveFunction: "<Ti|Te|Fi|Fe|Ni|Ne|Si|Se 之一>",
+          axis: "<I/E|N/S|T/F|P/J 之一>",
+          direction: "<简短方向标签，如 偏向 S 具象锚定>",
+          insight: "<25-50字：说明这句话体现了怎样的思考或决策路径>",
         },
       ],
+      axisReasoning: {
+        ie: "<1句：同时说明原文中偏向 I 与偏向 E 的依据或证据缺口>",
+        ns: "<1句：同时说明原文中偏向 S 与偏向 N 的依据或证据缺口>",
+        tf: "<1句：同时说明原文中偏向 F 与偏向 T 的依据或证据缺口>",
+        pj: "<1句：同时说明原文中偏向 P 与偏向 J 的依据或证据缺口>",
+      },
+      axisScores: {
+        ie: "<数字 -0.95 到 0.95>",
+        ns: "<数字 -0.95 到 0.95>",
+        tf: "<数字 -0.95 到 0.95>",
+        pj: "<数字 -0.95 到 0.95>",
+      },
+      emotionalSensitivity: {
+        score: "<数字 -0.95 到 0.95，负=笃定稳态(A)，正=敏感高觉察/内耗张力(T)>",
+        note: "<35-65字：温和说明当下情绪敏感度，并提醒与性格底色的区别>",
+      },
+      jungianScores: {
+        Ti: "<整数 10-98>",
+        Te: "<整数 10-98>",
+        Fi: "<整数 10-98>",
+        Fe: "<整数 10-98>",
+        Ni: "<整数 10-98>",
+        Ne: "<整数 10-98>",
+        Si: "<整数 10-98>",
+        Se: "<整数 10-98>",
+      },
+      primaryMbti: "<4字母MBTI代码，必须与 axisScores 四轴正负号严格一致>",
+      headline: "<18-32字：一句话概括其核心认知张力，不浮夸>",
+      deepNarrative:
+        "<200-320字：像一位克制敏锐的心理专栏作者直接对读者说话，紧扣原文拆解其思考路径、感受方式与行为习惯；严禁出现「引擎1/引擎2/算法/留一法/信息熵/BARS」等技术词，也不说空洞恭维话>",
+      surfaceVsCoreAnalysis:
+        "<100-180字：平实分析读者「表面语气与表达习惯」和「观点背后深层决策逻辑」之间的一致性或细微反差；严禁出现任何工程或算法代号>",
+      blindSpotReflection:
+        "<90-140字：结合其较弱的认知维度，给出 1-2 条具体、温和、贴近日常场景的觉察建议>",
     }),
-    "其中 axisScores 各轴范围为 [-0.95, 0.95]（ie: 负=I 正=E；ns: 负=S 正=N；tf: 负=F 正=T；pj: 负=P 正=J），jungianScores 为 10-98 整数，evidence 返回 3-5 条最关键原句证据。",
+    "其中 evidence 必须返回 3-5 条真实逐字引文，axisScores 四轴正负号必须与 primaryMbti 一致。",
   ].join("\n");
 }
 
-function normalizeSemanticOutput(parsed: Record<string, unknown>): SemanticEngineResult {
+function normalizeForQuoteMatch(s: string): string {
+  return s
+    .replace(/[\s\u3000]+/g, "")
+    .replace(/[“”"'「」『』《》]/g, "")
+    .toLowerCase();
+}
+
+/**
+ * Verifies LLM-cited quotes against the actual user answers to filter hallucinations
+ * and repair off-by-one questionIndex mistakes.
+ */
+function verifyEvidenceAgainstEntries(
+  rawEvidence: unknown[],
+  entries: AnalyzeEntryInput[]
+): { verified: SemanticEvidenceItem[]; verifiedCount: number; filteredCount: number } {
+  const normalizedAnswers = entries.map((e) => ({
+    raw: e.answer,
+    norm: normalizeForQuoteMatch(e.answer),
+  }));
+
+  const verified: SemanticEvidenceItem[] = [];
+  let filteredCount = 0;
+
+  for (const item of rawEvidence.slice(0, 6)) {
+    const obj = (item ?? {}) as Record<string, unknown>;
+    const rawQuote = String(obj.quote ?? "")
+      .replace(/^[“"'「『]+|[”"'」』]+$/g, "")
+      .trim()
+      .slice(0, 120);
+    if (rawQuote.length < 4) {
+      filteredCount += 1;
+      continue;
+    }
+
+    const normQuote = normalizeForQuoteMatch(rawQuote);
+    let qIdx = Number(obj.questionIndex ?? 0);
+    if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= entries.length) {
+      qIdx = 0;
+    }
+
+    // 1. Check declared questionIndex first; if missing, scan all answers (fixes off-by-1 index)
+    let matchedIdx = -1;
+    if (normalizedAnswers[qIdx]?.norm.includes(normQuote)) {
+      matchedIdx = qIdx;
+    } else {
+      for (let i = 0; i < normalizedAnswers.length; i++) {
+        if (normalizedAnswers[i].norm.includes(normQuote)) {
+          matchedIdx = i;
+          break;
+        }
+      }
+    }
+
+    // 2. Fallback: allow ellipsis-trimmed core substring (>= 10 normalized chars)
+    if (matchedIdx === -1 && normQuote.length >= 12) {
+      const core = normQuote.slice(1, Math.min(normQuote.length - 1, 18));
+      for (let i = 0; i < normalizedAnswers.length; i++) {
+        if (normalizedAnswers[i].norm.includes(core)) {
+          matchedIdx = i;
+          break;
+        }
+      }
+    }
+
+    if (matchedIdx === -1) {
+      filteredCount += 1;
+      continue;
+    }
+
+    const fn = String(obj.cognitiveFunction ?? "Ti") as CognitiveFunction;
+    const axis = String(obj.axis ?? "T/F") as "I/E" | "N/S" | "T/F" | "P/J";
+    verified.push({
+      quote: rawQuote,
+      questionIndex: matchedIdx,
+      cognitiveFunction: ALL_FUNCTIONS.includes(fn) ? fn : "Ti",
+      axis: ["I/E", "N/S", "T/F", "P/J"].includes(axis) ? axis : "T/F",
+      direction: String(obj.direction ?? "").slice(0, 32),
+      insight: String(obj.insight ?? "").slice(0, 180),
+      verified: true,
+    });
+  }
+
+  return {
+    verified,
+    verifiedCount: verified.length,
+    filteredCount,
+  };
+}
+
+function normalizeSemanticOutput(
+  parsed: Record<string, unknown>,
+  entries: AnalyzeEntryInput[]
+): SemanticEngineResult {
   const rawAxis = (parsed.axisScores as Record<string, unknown>) ?? {};
   const axisScores: AxisScores = {
     ie: clamp(Number(rawAxis.ie ?? 0) || 0, -0.95, 0.95),
@@ -88,11 +230,36 @@ function normalizeSemanticOutput(parsed: Record<string, unknown>): SemanticEngin
     pj: clamp(Number(rawAxis.pj ?? 0) || 0, -0.95, 0.95),
   };
 
-  const probs = axisToProbabilities(axisScores, 0.48);
-  const candidateCode = String(parsed.primaryMbti ?? "").toUpperCase() as MbtiCode;
-  const primaryMbti: MbtiCode = ALL_MBTI_CODES.includes(candidateCode)
-    ? candidateCode
-    : probs[0].mbti;
+  // Enforce strict consistency between axisScores and primaryMbti
+  const quadrantMbti = axisToQuadrantMbti(axisScores);
+  const candidateCode = String(parsed.primaryMbti ?? "").trim().toUpperCase() as MbtiCode;
+  let primaryMbti: MbtiCode = quadrantMbti;
+  let axisMbtiAligned = true;
+
+  if (ALL_MBTI_CODES.includes(candidateCode) && candidateCode !== quadrantMbti) {
+    // Check whether all differing axes are merely borderline (< 0.15)
+    const allDiffs: Array<{ key: keyof AxisScores; wantSign: 1 | -1; curVal: number }> = [
+      { key: "ie", wantSign: candidateCode[0] === "E" ? 1 : -1, curVal: axisScores.ie },
+      { key: "ns", wantSign: candidateCode[1] === "N" ? 1 : -1, curVal: axisScores.ns },
+      { key: "tf", wantSign: candidateCode[2] === "T" ? 1 : -1, curVal: axisScores.tf },
+      { key: "pj", wantSign: candidateCode[3] === "J" ? 1 : -1, curVal: axisScores.pj },
+    ];
+    const diffs = allDiffs.filter((d) => (d.curVal >= 0 ? 1 : -1) !== d.wantSign);
+
+    const allBorderline = diffs.every((d) => Math.abs(d.curVal) < 0.15);
+    if (allBorderline) {
+      for (const d of diffs) {
+        axisScores[d.key] = d.wantSign * 0.12;
+      }
+      primaryMbti = candidateCode;
+    } else {
+      // Evidence-backed continuous axes contradict the string label -> trust continuous axes
+      primaryMbti = quadrantMbti;
+      axisMbtiAligned = false;
+    }
+  }
+
+  const probs = axisToProbabilities(axisScores, 0.5);
 
   const rawJungian = (parsed.jungianScores as Record<string, unknown>) ?? {};
   const jungianScores = {} as Record<CognitiveFunction, number>;
@@ -101,23 +268,25 @@ function normalizeSemanticOutput(parsed: Record<string, unknown>): SemanticEngin
     jungianScores[fn] = Number.isFinite(n) ? Math.round(clamp(n, 10, 98)) : 50;
   }
 
+  const rawReasoning = (parsed.axisReasoning as Record<string, unknown>) ?? {};
+  const axisReasoning: Partial<Record<keyof AxisScores, string>> = {};
+  for (const key of ["ie", "ns", "tf", "pj"] as const) {
+    const txt = String(rawReasoning[key] ?? "").trim();
+    if (txt) axisReasoning[key] = txt.slice(0, 220);
+  }
+
+  let emotionalSensitivity: EmotionalSensitivitySnapshot | undefined;
+  const rawEmo = parsed.emotionalSensitivity as Record<string, unknown> | undefined;
+  if (rawEmo && Number.isFinite(Number(rawEmo.score))) {
+    const note = String(rawEmo.note ?? "").trim().slice(0, 180) || undefined;
+    emotionalSensitivity = buildEmotionalSnapshot(Number(rawEmo.score), note);
+  }
+
   const rawEvidence = Array.isArray(parsed.evidence) ? parsed.evidence : [];
-  const evidence: SemanticEvidenceItem[] = rawEvidence
-    .slice(0, 6)
-    .map((item) => {
-      const obj = (item ?? {}) as Record<string, unknown>;
-      const fn = String(obj.cognitiveFunction ?? "Ti") as CognitiveFunction;
-      const axis = String(obj.axis ?? "T/F") as "I/E" | "N/S" | "T/F" | "P/J";
-      return {
-        quote: String(obj.quote ?? "").slice(0, 120),
-        questionIndex: Math.max(0, Number(obj.questionIndex ?? 0) || 0),
-        cognitiveFunction: ALL_FUNCTIONS.includes(fn) ? fn : "Ti",
-        axis: ["I/E", "N/S", "T/F", "P/J"].includes(axis) ? axis : "T/F",
-        direction: String(obj.direction ?? "").slice(0, 32),
-        insight: String(obj.insight ?? "").slice(0, 180),
-      };
-    })
-    .filter((e) => e.quote.length > 0);
+  const { verified, verifiedCount, filteredCount } = verifyEvidenceAgainstEntries(
+    rawEvidence,
+    entries
+  );
 
   return {
     status: "ready",
@@ -125,11 +294,17 @@ function normalizeSemanticOutput(parsed: Record<string, unknown>): SemanticEngin
     axisScores,
     probabilities: probs,
     jungianScores,
+    axisReasoning: Object.keys(axisReasoning).length > 0 ? axisReasoning : undefined,
+    emotionalSensitivity,
     headline: String(parsed.headline ?? "").slice(0, 80),
     deepNarrative: String(parsed.deepNarrative ?? "").slice(0, 800),
     surfaceVsCoreAnalysis: String(parsed.surfaceVsCoreAnalysis ?? "").slice(0, 500),
     blindSpotReflection: String(parsed.blindSpotReflection ?? "").slice(0, 400),
-    evidence,
+    evidence: verified,
+    blindEvaluated: true,
+    axisMbtiAligned,
+    verifiedEvidenceCount: verifiedCount,
+    filteredEvidenceCount: filteredCount,
   };
 }
 
@@ -144,7 +319,9 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const entries = (body.entries ?? []).filter((e) => e && typeof e.answer === "string" && e.answer.trim().length > 0);
+  const entries = (body.entries ?? []).filter(
+    (e) => e && typeof e.answer === "string" && e.answer.trim().length > 0
+  );
   if (entries.length === 0) {
     return new Response(JSON.stringify({ error: "请先写一段文字再生成报告" }), {
       status: 400,
@@ -161,9 +338,9 @@ export async function POST(req: NextRequest) {
       };
 
       try {
-        // Stage 1: Instant stylometric & sentence attribution (< 50ms)
+        // Stage 1: Instant calibrated stylometric & fixed-scale LOSO attribution (< 50ms)
         send("stage", { step: "stylometry", message: "正在细读你的用词习惯与关键句…" });
-        const engine1 = runStylometricEngine(entries);
+        let engine1 = runStylometricEngine(entries);
         send("engine1", engine1);
 
         // Determine LLM credentials (BYOK overrides hosted Vercel env vars)
@@ -181,6 +358,16 @@ export async function POST(req: NextRequest) {
           (usingByok && body.llm?.model?.trim()
             ? body.llm.model.trim()
             : process.env.LLM_MODEL?.trim()) || "gpt-4o-mini";
+
+        // Determine Embedding Linear Probe credentials (defaults cleanly to hosted LLM gateway + Qwen3-Embedding-8B)
+        const embModel = (process.env.EMBEDDING_MODEL?.trim() || EXPECTED_EMBEDDING_MODEL).trim();
+        const embApiKey =
+          process.env.EMBEDDING_API_KEY?.trim() ||
+          (!usingByok ? (process.env.LLM_API_KEY ?? "").trim() : "");
+        const embApiBase = (
+          process.env.EMBEDDING_API_BASE?.trim() ||
+          (!usingByok ? (process.env.LLM_API_BASE ?? "").trim() : "")
+        ).replace(/\/+$/, "");
 
         let engine2: SemanticEngineResult = {
           status: "skipped",
@@ -203,101 +390,130 @@ export async function POST(req: NextRequest) {
           } else {
             send("stage", {
               step: "semantic",
-              message: "正在为你撰写性格解读与荣格八维分析…",
+              message: "正在并行运行向量语义判型与独立双盲深度解读…",
             });
-            const t2 = Date.now();
-            try {
-              const userPrompt = [
-                `【模式】${body.mode === "qa" ? "开放哲学简答" : "原创文风文本"}`,
-                `【引擎 1 文风直觉快照】Top3: ${engine1.top3.map((x) => `${x.mbti}(${(x.probability * 100).toFixed(1)}%)`).join(" / ")}`,
-                `四轴连续坐标: I/E=${engine1.axisScores.ie.toFixed(2)}, N/S=${engine1.axisScores.ns.toFixed(2)}, T/F=${engine1.axisScores.tf.toFixed(2)}, P/J=${engine1.axisScores.pj.toFixed(2)}`,
-                `【用户作答原文】`,
-                ...entries.map((e, i) => `Q${i + 1}（${e.questionText}）：\n${e.answer.trim()}`),
-              ].join("\n\n");
 
-              const llmRes = await fetch(`${apiBase}/chat/completions`, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${apiKey}`,
-                },
-                body: JSON.stringify({
-                  model,
-                  temperature: 0.45,
-                  stream: true,
-                  messages: [
-                    { role: "system", content: buildSemanticSystemPrompt() },
-                    { role: "user", content: userPrompt },
-                  ],
-                }),
-              });
+            // Parallel Branch A: Qwen3-Embedding-8B calibrated 5-axis Linear Probe (~1.5-2.5s)
+            // Runs concurrently with Engine 2 so total wall-clock latency stays unchanged, and falls back silently on any error.
+            const embeddingPromise =
+              embModel === EXPECTED_EMBEDDING_MODEL && embApiKey && embApiBase
+                ? runEmbeddingEnhancedEngine1(entries, engine1, {
+                    apiBase: embApiBase,
+                    apiKey: embApiKey,
+                    model: embModel,
+                    timeoutMs: 8000,
+                  })
+                    .then((upgraded) => {
+                      if (upgraded) {
+                        engine1 = upgraded;
+                        send("engine1", engine1);
+                      }
+                    })
+                    .catch(() => {
+                      // silent fallback to local calibrated Engine 1
+                    })
+                : Promise.resolve();
 
-              if (!llmRes.ok || !llmRes.body) {
+            // Parallel Branch B: True Double-Blind Engine 2 (Zero Engine 1 priors injected!)
+            const semanticPromise = (async () => {
+              const t2 = Date.now();
+              try {
+                const totalChars = entries.reduce((acc, e) => acc + e.answer.trim().length, 0);
+                const userPrompt = [
+                  `【输入模式】${body.mode === "qa" ? "情景与思辨开放简答" : "自由原创文风文本"}（共 ${entries.length} 段，约 ${totalChars} 字）`,
+                  `【用户作答原文】`,
+                  ...entries.map((e, i) => `Q${i + 1}（${e.questionText}）：\n${e.answer.trim()}`),
+                ].join("\n\n");
+
+                const llmRes = await fetch(`${apiBase}/chat/completions`, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${apiKey}`,
+                  },
+                  body: JSON.stringify({
+                    model,
+                    temperature: 0.35,
+                    stream: true,
+                    messages: [
+                      { role: "system", content: buildSemanticSystemPrompt() },
+                      { role: "user", content: userPrompt },
+                    ],
+                  }),
+                });
+
+                if (!llmRes.ok || !llmRes.body) {
+                  engine2 = {
+                    status: "error",
+                    modelUsed: model,
+                    errorMessage:
+                      "AI 深度解读服务暂时连接不稳定，已为你保留完整的即时文风分析与逐句拆解，稍后可点击「修改重测」再试。",
+                  };
+                } else {
+                  const reader = llmRes.body.getReader();
+                  const decoder = new TextDecoder();
+                  let buf = "";
+                  let fullContent = "";
+                  let tokenCount = 0;
+
+                  while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    buf += decoder.decode(value, { stream: true });
+                    const lines = buf.split("\n");
+                    buf = lines.pop() ?? "";
+                    for (const line of lines) {
+                      const trimmed = line.trim();
+                      if (!trimmed.startsWith("data:")) continue;
+                      const dataStr = trimmed.slice(5).trim();
+                      if (dataStr === "[DONE]") continue;
+                      try {
+                        const chunk = JSON.parse(dataStr);
+                        const delta = chunk.choices?.[0]?.delta?.content ?? "";
+                        if (delta) {
+                          fullContent += delta;
+                          tokenCount += 1;
+                          if (tokenCount % 6 === 0) {
+                            send("delta", { chars: fullContent.length });
+                          }
+                        }
+                      } catch {
+                        // ignore malformed SSE chunk
+                      }
+                    }
+                  }
+
+                  const cleanJson = sanitizeJsonPayload(fullContent);
+                  const parsed = JSON.parse(cleanJson) as Record<string, unknown>;
+                  engine2 = {
+                    ...normalizeSemanticOutput(parsed, entries),
+                    modelUsed: model,
+                    latencyMs: Date.now() - t2,
+                  };
+                }
+              } catch {
                 engine2 = {
                   status: "error",
                   modelUsed: model,
-                  errorMessage: "AI 深度解读服务暂时连接不稳定，已为你保留完整的即时文风分析与逐句拆解，稍后可点击「修改重测」再试。",
-                };
-              } else {
-                const reader = llmRes.body.getReader();
-                const decoder = new TextDecoder();
-                let buf = "";
-                let fullContent = "";
-                let tokenCount = 0;
-
-                while (true) {
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  buf += decoder.decode(value, { stream: true });
-                  const lines = buf.split("\n");
-                  buf = lines.pop() ?? "";
-                  for (const line of lines) {
-                    const trimmed = line.trim();
-                    if (!trimmed.startsWith("data:")) continue;
-                    const dataStr = trimmed.slice(5).trim();
-                    if (dataStr === "[DONE]") continue;
-                    try {
-                      const chunk = JSON.parse(dataStr);
-                      const delta = chunk.choices?.[0]?.delta?.content ?? "";
-                      if (delta) {
-                        fullContent += delta;
-                        tokenCount += 1;
-                        if (tokenCount % 6 === 0) {
-                          send("delta", { chars: fullContent.length });
-                        }
-                      }
-                    } catch {
-                      // ignore malformed SSE chunk
-                    }
-                  }
-                }
-
-                const cleanJson = sanitizeJsonPayload(fullContent);
-                const parsed = JSON.parse(cleanJson) as Record<string, unknown>;
-                engine2 = {
-                  ...normalizeSemanticOutput(parsed),
-                  modelUsed: model,
-                  latencyMs: Date.now() - t2,
+                  errorMessage:
+                    "AI 深度解读生成遇到临时中断，已为你完整保留即时文风分析与逐句拆解，稍后可再试一次。",
                 };
               }
-            } catch {
-              engine2 = {
-                status: "error",
-                modelUsed: model,
-                errorMessage: "AI 深度解读生成遇到临时中断，已为你完整保留即时文风分析与逐句拆解，稍后可再试一次。",
-              };
-            }
+            })();
+
+            await Promise.all([embeddingPromise, semanticPromise]);
           }
         }
 
         send("engine2", engine2);
 
-        // Stage 3: Dual-engine fusion
+        // Stage 3: Adaptive dual-engine fusion (with strict Axis <-> Probability coherence)
         const fusion = fuseDualEngines(
           engine1,
           engine2.status === "ready" ? engine2.axisScores : undefined,
           engine2.status === "ready" ? engine2.probabilities : undefined,
-          engine2.status === "ready" ? engine2.jungianScores : undefined
+          engine2.status === "ready" ? engine2.jungianScores : undefined,
+          engine2.status === "ready" ? engine2.emotionalSensitivity : undefined
         );
 
         const report: FusedReport = {
@@ -312,6 +528,10 @@ export async function POST(req: NextRequest) {
           fusedJungian: fusion.fusedJungian,
           consensusScore: fusion.consensusScore,
           divergenceNote: fusion.divergenceNote,
+          fusionWeights: fusion.fusionWeights,
+          sufficiency: fusion.sufficiency,
+          emotionalSensitivity: fusion.emotionalSensitivity,
+          signalWeak: fusion.signalWeak,
           engine1,
           engine2,
         };

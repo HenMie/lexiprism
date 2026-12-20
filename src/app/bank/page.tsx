@@ -25,8 +25,8 @@ export default function BankPage() {
 
   return (
     <AppShell
-      pageTitle="精选 102 道哲学与生活题"
-      pageSubtitle="涵盖存在思辨、价值伦理、关系边界、感官叙事与自我镜映五个主题。遇到想聊的问题，点一下就能直接开始作答。"
+      pageTitle={`精选 ${QUESTION_BANK.length} 道情景与思辨题`}
+      pageSubtitle="均衡覆盖日常行为情景与开放思辨，包含自我镜映、感官叙事、关系边界、价值伦理与存在思辨五个主题。点选任意一题即可直接作答。"
       headerRight={
         <Link
           href="/qa"

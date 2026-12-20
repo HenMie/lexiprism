@@ -498,12 +498,26 @@ function ResultWorkspaceInner() {
                   <span>{activeProfile.nickname}</span>
                   <span>·</span>
                   <span>{activeProfile.enTitle}</span>
+                  {(report?.sufficiency ?? activeEngine1.sufficiency) && (
+                    <span
+                      title={(report?.sufficiency ?? activeEngine1.sufficiency)?.note}
+                      className="rounded-full border border-[#c5c7cb] bg-[#f7f7f7] px-2 py-0.5 text-[11px] font-semibold text-[#404040]"
+                    >
+                      {(report?.sufficiency ?? activeEngine1.sufficiency)?.label}
+                    </span>
+                  )}
                   {report?.isDemo && (
                     <span className="rounded-full border border-[#0a0b0a] px-2 py-0.5 text-[11px] font-semibold text-[#0a0b0a]">
                       示例预览
                     </span>
                   )}
                 </div>
+
+                {(report?.signalWeak ?? activeEngine1.signalWeak) && (
+                  <p className="mt-2.5 mb-0 rounded border border-[#d8dadd] bg-[#f7f7f7] px-3 py-2 text-[11px] leading-relaxed text-[#404040]">
+                    当前文字在四维上的倾向整体较均衡，上方类型仅作温和初探；补充更具体的日常决策或精力恢复场景，轮廓会清晰得多。
+                  </p>
+                )}
 
                 <p className="mt-3 mb-0 border-l-2 border-[#0a0b0a] pl-3.5 text-sm font-bold leading-relaxed text-[#0a0b0a]">
                   「{report?.engine2.headline || activeProfile.oneLiner}」
@@ -582,11 +596,23 @@ function ResultWorkspaceInner() {
                     {report.consensusScore}%
                   </div>
                   <div className="text-[11px] leading-tight text-[#404040]">
-                    <div className="font-bold text-[#0a0b0a]">表里一致度</div>
-                    <div>
-                      文风 {report.engine1.top3[0].mbti} ·{" "}
-                      {report.engine2.primaryMbti ? `思路 ${report.engine2.primaryMbti}` : "仅文风分析"}
+                    <div className="font-bold text-[#0a0b0a]">
+                      表里一致度
+                      {report.engine2.blindEvaluated && (
+                        <span className="ml-1.5 font-normal text-[#595b5e]">· 独立双盲</span>
+                      )}
                     </div>
+                    <div>
+                      {report.engine1.vectorEnhanced ? "语义向量" : "文风"} {report.engine1.top3[0].mbti} ·{" "}
+                      {report.engine2.primaryMbti ? `思路 ${report.engine2.primaryMbti}` : "仅前端分析"}
+                    </div>
+                    {report.fusionWeights && report.engine2.status === "ready" && (
+                      <div className="mt-0.5 text-[10px] text-[#595b5e] tabular-nums">
+                        动态权重：{report.engine1.vectorEnhanced ? "向量" : "文风"}{" "}
+                        {Math.round(report.fusionWeights.engine1 * 100)}% · 深度解读{" "}
+                        {Math.round(report.fusionWeights.engine2 * 100)}%
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="md:col-span-9 text-xs leading-relaxed text-[#404040] border-t border-[#d8dadd] pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4">
@@ -614,7 +640,7 @@ function ResultWorkspaceInner() {
                 <div className="flex items-center gap-2.5 text-[10px] text-[#595b5e]">
                   <span className="inline-flex items-center gap-1">
                     <span className="h-2 w-2 rounded-full border border-[#0a0b0a] bg-white" />
-                    文风直觉
+                    {activeEngine1.vectorEnhanced ? "向量直觉" : "文风直觉"}
                   </span>
                   {report?.engine2.axisScores && (
                     <span className="inline-flex items-center gap-1">
@@ -678,10 +704,51 @@ function ResultWorkspaceInner() {
                           />
                         )}
                       </div>
+                      {report?.engine2.axisReasoning?.[ax.key] && (
+                        <p className="mt-1.5 mb-0 text-[11px] leading-relaxed text-[#595b5e]">
+                          {report.engine2.axisReasoning[ax.key]}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
               </div>
+
+              {/* Decoupled Emotional Sensitivity / Assertive-Turbulent Auxiliary Scale (P2) */}
+              {(report?.emotionalSensitivity ?? activeEngine1.emotionalSensitivity) && (() => {
+                const emo = (report?.emotionalSensitivity ?? activeEngine1.emotionalSensitivity)!;
+                const emoPct = Math.round(((emo.score + 1) / 2) * 100);
+                return (
+                  <div className="mt-5 border-t border-[#e5e6e8] pt-4">
+                    <div className="mb-1.5 flex items-center justify-between text-xs">
+                      <span className="font-bold text-[#0a0b0a]">情绪张力参考（独立于四轴）</span>
+                      <span className="rounded-full border border-[#d0d2d6] bg-[#f7f7f7] px-2 py-0.5 text-[10px] font-bold text-[#404040]">
+                        {emo.tag} · {emo.label}
+                      </span>
+                    </div>
+                    <div className="mb-1 flex justify-between text-[11px] font-semibold tabular-nums text-[#595b5e]">
+                      <span className={emoPct < 50 ? "text-[#0a0b0a]" : ""}>A 笃定稳态 {100 - emoPct}%</span>
+                      <span className={emoPct >= 50 ? "text-[#0a0b0a]" : ""}>{emoPct}% T 敏感高觉察</span>
+                    </div>
+                    <div className="relative h-1.5 w-full rounded-full bg-[#e4e5e8]">
+                      <div
+                        className="absolute top-0 bottom-0 w-px bg-[#9fa3a9]"
+                        style={{ left: "50%" }}
+                      />
+                      <div
+                        className="absolute top-0 bottom-0 rounded-full bg-[#595b5e]"
+                        style={{
+                          left: emoPct >= 50 ? "50%" : `${emoPct}%`,
+                          width: `${Math.abs(emoPct - 50)}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-1.5 mb-0 text-[11px] leading-relaxed text-[#595b5e]">
+                      {emo.note}
+                    </p>
+                  </div>
+                );
+              })()}
 
               {/* Writing Style Habits */}
               <div className="mt-6 border-t border-[#e5e6e8] pt-4">
@@ -949,10 +1016,16 @@ function ResultWorkspaceInner() {
                       <div className="border-b border-[#d8dadd] pb-3">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="rounded bg-[#0a0b0a] px-2 py-0.5 font-mono text-[11px] font-bold text-[#f7f7f7]">
-                            {activeSentence.dominantFunction} · {activeSentence.rationaleTag}
+                            {activeSentence.polarityTowardTop1 === "neutral" &&
+                            activeSentence.rationaleTag.includes("中性")
+                              ? activeSentence.rationaleTag
+                              : `${activeSentence.dominantFunction} · ${activeSentence.rationaleTag}`}
                           </span>
                           <span className="whitespace-nowrap text-[11px] font-semibold text-[#404040]">
-                            推向 {activeSentence.dominantMbti}
+                            {activeSentence.polarityTowardTop1 === "neutral" &&
+                            activeSentence.rationaleTag.includes("中性")
+                              ? "对四轴影响极微"
+                              : `推向 ${activeSentence.dominantMbti}`}
                           </span>
                         </div>
                         <p className="mt-2 mb-0 text-xs leading-relaxed text-[#1c1d1e]">

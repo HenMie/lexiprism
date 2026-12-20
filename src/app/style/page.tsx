@@ -172,7 +172,9 @@ export default function StylePage() {
                   </span>
                 </div>
                 <p className="m-0 text-[11px] leading-relaxed text-[#404040]">
-                  这是根据字面风格生成的初步判断；点击「生成性格报告」即可查看完整的四维分析、荣格八维与逐句拆解。
+                  {preview.signalWeak
+                    ? "当前文字字面偏向较均衡，提交后由独立双盲语义分析结合上下文再做深度判断。"
+                    : "这是根据字面风格生成的初步判断；点击「生成性格报告」即可查看完整的四维分析、荣格八维与逐句拆解。"}
                 </p>
               </div>
             ) : (

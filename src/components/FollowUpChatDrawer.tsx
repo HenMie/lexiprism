@@ -43,9 +43,15 @@ function buildReportSummary(report: FusedReport): string {
     `荣格八维融合分数: ${Object.entries(report.fusedJungian)
       .map(([k, v]) => `${k}=${v}`)
       .join(", ")}`,
+    report.sufficiency ? `样本充分度: ${report.sufficiency.label} (${report.sufficiency.charCount}字)` : "",
+    report.emotionalSensitivity
+      ? `独立情绪张力参考: ${report.emotionalSensitivity.tag} ${report.emotionalSensitivity.label} (${report.emotionalSensitivity.score})`
+      : "",
     `分歧说明: ${report.divergenceNote}`,
     `用户原文摘录:\n${excerpts}`,
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 interface FollowUpChatDrawerProps {

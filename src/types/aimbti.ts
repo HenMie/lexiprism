@@ -17,11 +17,16 @@ export type QuestionCategory =
   | "感官叙事"
   | "自我镜映";
 
+export type ConfidenceLevel = "low" | "medium" | "high";
+
+export type TargetAxisTag = "I/E" | "N/S" | "T/F" | "P/J" | "综合";
+
 export interface QuestionItem {
   id: number;
   text: string;
   desc?: string;
   category: QuestionCategory;
+  targetAxis?: TargetAxisTag;
   isStandard?: boolean;
   quickPreset?: boolean;
 }
@@ -35,6 +40,24 @@ export interface AxisScores {
   tf: number;
   /** -1 = strong P, +1 = strong J */
   pj: number;
+}
+
+export interface EmotionalSensitivitySnapshot {
+  /** -1 = assertive/composed (A 笃定), +1 = high emotional sensitivity/turbulence (T 敏感高觉察) */
+  score: number;
+  tag: "A" | "M" | "T";
+  label: "笃定稳态" | "平衡感知" | "敏感高觉察";
+  note: string;
+}
+
+export interface SignalSufficiency {
+  level: ConfidenceLevel;
+  label: string;
+  charCount: number;
+  answeredCount: number;
+  lexicalHitCount: number;
+  cjkRatio: number;
+  note: string;
 }
 
 export interface LinguisticFingerprint {
@@ -90,6 +113,14 @@ export interface StylometricEngineResult {
   jungianScores: Record<CognitiveFunction, number>;
   fingerprints: LinguisticFingerprint[];
   perQuestion: QuestionAnalysisSnapshot[];
+  signalWeak?: boolean;
+  lexicalHitCount?: number;
+  cjkRatio?: number;
+  sufficiency?: SignalSufficiency;
+  emotionalSensitivity?: EmotionalSensitivitySnapshot;
+  vectorEnhanced?: boolean;
+  embeddingModel?: string;
+  embeddingLatencyMs?: number;
 }
 
 export interface SemanticEvidenceItem {
@@ -99,6 +130,7 @@ export interface SemanticEvidenceItem {
   axis: "I/E" | "N/S" | "T/F" | "P/J";
   direction: string;
   insight: string;
+  verified?: boolean;
 }
 
 export interface SemanticEngineResult {
@@ -110,11 +142,17 @@ export interface SemanticEngineResult {
   axisScores?: AxisScores;
   probabilities?: Array<{ mbti: MbtiCode; probability: number }>;
   jungianScores?: Record<CognitiveFunction, number>;
+  axisReasoning?: Partial<Record<keyof AxisScores, string>>;
+  emotionalSensitivity?: EmotionalSensitivitySnapshot;
   headline?: string;
   deepNarrative?: string;
   surfaceVsCoreAnalysis?: string;
   blindSpotReflection?: string;
   evidence?: SemanticEvidenceItem[];
+  blindEvaluated?: boolean;
+  axisMbtiAligned?: boolean;
+  verifiedEvidenceCount?: number;
+  filteredEvidenceCount?: number;
 }
 
 export interface FusedReport {
@@ -134,6 +172,10 @@ export interface FusedReport {
   engine1: StylometricEngineResult;
   engine2: SemanticEngineResult;
   selfReportMbti?: MbtiCode;
+  fusionWeights?: { engine1: number; engine2: number };
+  sufficiency?: SignalSufficiency;
+  emotionalSensitivity?: EmotionalSensitivitySnapshot;
+  signalWeak?: boolean;
 }
 
 export interface LlmClientConfig {

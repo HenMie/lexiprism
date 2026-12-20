@@ -14,11 +14,12 @@ export const QUESTION_CATEGORIES: QuestionCategory[] = [
 ];
 
 export const QUESTION_BANK: QuestionItem[] = [
-  // === 10 Standard Questions (IDs 0..9; quickPreset marks 5 high-signal questions across all 5 categories) ===
+  // === Core Historical Questions (IDs 0..9 preserved for saved-draft & archive compatibility) ===
   {
     id: 0,
     text: "你觉得人性本善还是本恶？",
     category: "存在思辨",
+    targetAxis: "综合",
     isStandard: true,
     quickPreset: true,
   },
@@ -26,61 +27,59 @@ export const QUESTION_BANK: QuestionItem[] = [
     id: 1,
     text: "决定论与自由意志你更偏向哪一个？具体看法是什么？",
     category: "存在思辨",
-    isStandard: true,
+    targetAxis: "N/S",
   },
   {
     id: 2,
     text: "你认为道德的本质是什么？",
     category: "价值伦理",
-    isStandard: true,
+    targetAxis: "T/F",
   },
   {
     id: 3,
     text: "好朋友的恋人出轨了，你要不要告诉好朋友？为什么？",
     category: "关系边界",
-    isStandard: true,
-    quickPreset: true,
+    targetAxis: "T/F",
   },
   {
     id: 4,
     text: "人是否可以自愿去做奴隶？人是否有「放弃自由的自由」？为什么？",
     category: "价值伦理",
-    isStandard: true,
+    targetAxis: "T/F",
   },
   {
     id: 5,
     text: "你对「特修斯之船」问题的观点是什么？",
     desc: "假设一艘木船在漫长航行中逐块替换掉所有木板，直到没有一块原始木头留下——它还是原来的船吗？如果用拆下的旧木板另造一艘，哪一艘才是真正的特修斯之船？",
     category: "存在思辨",
+    targetAxis: "N/S",
     isStandard: true,
-    quickPreset: true,
   },
   {
     id: 6,
     text: "你如何看待人与动物的关系？人和动物应该平等吗？为什么？",
     category: "价值伦理",
-    isStandard: true,
+    targetAxis: "T/F",
   },
   {
     id: 7,
     text: "如果你是一名战地记者，是否会刊登战区女孩的隐私照以换取援助？",
     desc: "你拍摄的照片若公开发表，战区将获得巨额人道援助；但照片里的女孩衣衫不整、面部受伤，你已无法再找到她征询本人意愿。你会刊登吗？为什么？",
     category: "价值伦理",
+    targetAxis: "T/F",
     isStandard: true,
-    quickPreset: true,
   },
   {
     id: 8,
     text: "分享你最喜欢的几个词语（推荐 5 个以上），以及它们吸引你的地方。",
     category: "感官叙事",
-    isStandard: true,
+    targetAxis: "N/S",
   },
   {
     id: 9,
-    text: "描述一个能让你感到安心或充满能量的具体场景，写出至少三个感官细节。",
+    text: "描述一个最能让你感到安心或自在的时刻，当时的你通常在做什么、心里在想什么？",
     category: "感官叙事",
-    isStandard: true,
-    quickPreset: true,
+    targetAxis: "I/E",
   },
 
   // === Curated Extended Bank (Deduplicated & Proofread) ===
@@ -147,7 +146,12 @@ export const QUESTION_BANK: QuestionItem[] = [
   { id: 70, text: "清醒地痛苦，还是麻木地遗忘？为什么？", category: "存在思辨" },
   { id: 71, text: "请描述一个你心目中的「完美世界」。", category: "存在思辨" },
   { id: 72, text: "请你为爱情、亲情、友情做一个排序，并说明理由。", category: "关系边界" },
-  { id: 73, text: "请用「我们」作主语造三个肯定句。", category: "感官叙事" },
+  {
+    id: 73,
+    text: "回想一次让你觉得很有默契的团队协作或共同经历，是什么让那次配合特别顺畅？",
+    category: "关系边界",
+    targetAxis: "I/E",
+  },
   { id: 74, text: "人权是与生俱来的，还是后天建构的？小孩与大人是否拥有平等权利？", category: "价值伦理" },
   { id: 75, text: "你认为人类本质上是「大同小异」还是「小同大异」的物种？", category: "存在思辨" },
   { id: 76, text: "如果给你变成「数字生命」永生的机会，你会怎么选择？", category: "存在思辨" },
@@ -176,10 +180,76 @@ export const QUESTION_BANK: QuestionItem[] = [
   { id: 99, text: "怎么看待「厌蠢」这一情绪现象？", category: "关系边界" },
   { id: 100, text: "最喜欢听的一首歌是什么？它串联起了你的哪段记忆或心境？", category: "感官叙事" },
   { id: 101, text: "分享一段你自己写过的文字（日记、随笔、影评或想法片段均可）。", category: "感官叙事" },
+
+  // === P2 Psychometrically Balanced Behavioral Situational Prompts (IDs 102..108) ===
+  // Designed to elicit unconfounded I/E, S/N, T/F, P/J behavioral preferences without N-priming or demand characteristics.
+  {
+    id: 102,
+    text: "连续高强度忙碌了一整周，终于迎来完全属于自己的两天假期，你会怎么度过？哪些事会让你真正恢复精力，哪些事反而会耗尽你？",
+    category: "自我镜映",
+    targetAxis: "I/E",
+    isStandard: true,
+    quickPreset: true,
+  },
+  {
+    id: 103,
+    text: "走进一个只认识邀请人、其余几乎全是陌生人的聚会或新团队，前二十分钟你通常会怎么度过？事后回想这种场合，你最在意什么？",
+    category: "关系边界",
+    targetAxis: "I/E",
+    isStandard: true,
+  },
+  {
+    id: 104,
+    text: "如果要向一位刚认识的朋友介绍你最熟悉的一座城市、一条街或一次难忘的旅行，你会最先讲起什么？",
+    category: "感官叙事",
+    targetAxis: "N/S",
+    isStandard: true,
+    quickPreset: true,
+  },
+  {
+    id: 105,
+    text: "当你接手一个完全没接触过的新领域或新工具时，你习惯怎么上手？回想最近一次从零学东西的经历，哪一步最顺手、哪一步最让你卡壳？",
+    category: "感官叙事",
+    targetAxis: "N/S",
+    isStandard: true,
+  },
+  {
+    id: 106,
+    text: "一位很辛苦、人也很好的搭档在关键任务上出了明显失误，直接影响整体结果。准备找他沟通时，你脑海里最先权衡什么？会怎么开口？",
+    category: "关系边界",
+    targetAxis: "T/F",
+    isStandard: true,
+    quickPreset: true,
+  },
+  {
+    id: 107,
+    text: "原本安排好的出行或工作计划在出发前一天突然被打乱，或者任务临近截止时忽然冒出一个更有意思但更冒险的新点子，你的第一反应和接下来的动作通常是什么？",
+    category: "自我镜映",
+    targetAxis: "P/J",
+    isStandard: true,
+    quickPreset: true,
+  },
+  {
+    id: 108,
+    text: "面对一条大家都在遵守、但你觉得已经过时或低效的规则，你会倾向先按规矩执行完再提议修改，还是当场灵活绕开？结合具体经历说说理由。",
+    category: "价值伦理",
+    targetAxis: "P/J",
+    isStandard: true,
+  },
 ];
 
-export const DEFAULT_10_IDS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
-export const QUICK_5_IDS = [0, 3, 5, 7, 9];
+/**
+ * Balanced 10-question battery:
+ * - Categories: 自我镜映(2) · 感官叙事(2) · 关系边界(2) · 价值伦理(2) · 存在思辨(2)
+ * - Axes: I/E(102,103) · N/S(104,105,5) · T/F(106,7) · P/J(107,108) · 综合(0)
+ */
+export const DEFAULT_10_IDS = [102, 104, 106, 107, 0, 103, 105, 7, 108, 5];
+
+/**
+ * Balanced 5-question quick battery:
+ * 1 behavioral situational prompt per axis (I/E, N/S, T/F, P/J) + 1 integrative reflection prompt (0).
+ */
+export const QUICK_5_IDS = [102, 104, 106, 107, 0];
 
 export function getQuestionById(id: number): QuestionItem {
   return QUESTION_BANK.find((q) => q.id === id) ?? QUESTION_BANK[0];
